@@ -18,9 +18,10 @@ async function api(path, opts = {}) {
 
 let currentChatId = null;
 let currentFilter = "all";
+let currentChatType = null; // Храним тип текущего чата
 
 // ==========================================
-// 1. СПИСОК ЧАТОВ (ИСПРАВЛЕНА ФИЛЬТРАЦИЯ)
+// 1. СПИСОК ЧАТОВ
 // ==========================================
 async function loadChats() {
     try {
@@ -34,9 +35,8 @@ async function loadChats() {
         data.items
             .filter(c => {
                 if (currentFilter === "all") return true;
-                // ИСПРАВЛЕНИЕ: Сопоставляем вкладки HTML с типами API
-                if (currentFilter === "groups") return c.type === "CLASS";
-                if (currentFilter === "dm") return c.type === "DM";
+                if (currentFilter === "CLASS") return c.type === "CLASS";
+                if (currentFilter === "DM") return c.type === "DM";
                 return true;
             })
             .filter(c => !search || (c.title || "").toLowerCase().includes(search))
@@ -55,7 +55,7 @@ async function loadChats() {
                         <div class="chat-name">${escapeHtml(name)}</div>
                         <div class="chat-last-msg">${escapeHtml(preview)}</div>
                     </div>`;
-                el.onclick = () => openChat(c.id, name);
+                el.onclick = () => openChat(c.id, name, c.type);
                 list.appendChild(el);
             });
             
@@ -70,8 +70,10 @@ async function loadChats() {
 // ==========================================
 // 2. ОТКРЫТИЕ ЧАТА
 // ==========================================
-async function openChat(chatId, title) {
+async function openChat(chatId, title, type) {
     currentChatId = chatId;
+    currentChatType = type; // Сохраняем тип чата
+    
     const titleEl = document.getElementById("chat-title");
     if (titleEl) titleEl.textContent = title;
 
@@ -79,9 +81,17 @@ async function openChat(chatId, title) {
         el.classList.toggle("active", el.dataset.id === chatId);
     });
 
+    // Управление видимостью кнопки добавления участников
+    const addMemberBtn = document.getElementById("add-member-btn");
+    if (addMemberBtn) {
+        if (type === "DM") {
+            addMemberBtn.style.display = "none"; // Скрываем для ЛС
+        } else {
+            addMemberBtn.style.display = "flex"; // Показываем для групп
+        }
+    }
+
     await loadMessages();
-    
-    // Загружаем участников для правой панели
     loadChatMembers(chatId);
 
     try {
@@ -93,7 +103,7 @@ async function openChat(chatId, title) {
 }
 
 // ==========================================
-// 3. СООБЩЕНИЯ И ЦВЕТА ПО РОЛЯМ (УБРАНЫ ПРОБЕЛЫ)
+// 3. СООБЩЕНИЯ И ЦВЕТА ПО РОЛЯМ
 // ==========================================
 function getRoleColor(role) {
     const map = {
@@ -208,24 +218,31 @@ if (chatModal) {
     newChatBtn?.addEventListener("click", async () => {
         if (cTitle) cTitle.value = "";
         const cMembers = document.getElementById("c-members");
-        if (cMembers) cMembers.innerHTML = "Загрузка...";
+        if (cMembers) cMembers.innerHTML = "<div style='padding:10px; text-align:center'>Загрузка...</div>";
         
         try {
             const data = await api("/api/users/?page=1&limit=100");
             const me = window.CURRENT_USER?.id;
-            if (cMembers) {
-                cMembers.innerHTML = data.items
-                    .filter(u => u.id !== me)
-                    .map(u => `
-                        <label class="user-row" style="cursor:pointer; padding:6px 0; display:flex; align-items:center;">
-                            <input type="checkbox" value="${u.id}" class="c-member-check" style="margin-right:8px;">
+            
+            if (cMembers && data.items) {
+                const users = data.items.filter(u => u.id !== me);
+                
+                if (users.length === 0) {
+                    cMembers.innerHTML = "<div style='padding:10px; text-align:center; color:var(--text-muted)'>Нет доступных пользователей</div>";
+                } else {
+                    cMembers.innerHTML = users.map(u => `
+                        <label class="user-row">
+                            <input type="checkbox" value="${u.id}" class="c-member-check">
                             <div class="user-row-info">
                                 <div class="user-row-name">${escapeHtml(u.full_name)}</div>
                                 <div class="user-row-meta">${u.role}</div>
                             </div>
                         </label>`).join("");
+                }
             }
-        } catch (e) { if (cMembers) cMembers.innerHTML = "Ошибка"; }
+        } catch (e) { 
+            if (cMembers) cMembers.innerHTML = "<div style='color:red; padding:10px'>Ошибка загрузки</div>"; 
+        }
         chatModal.style.display = "flex";
     });
 
@@ -234,8 +251,9 @@ if (chatModal) {
     cSave?.addEventListener("click", async () => {
         const title = cTitle ? cTitle.value.trim() : null;
         const member_ids = Array.from(document.querySelectorAll(".c-member-check:checked")).map(c => c.value);
+        
         if (!title) return alert("Укажите название чата");
-        if (member_ids.length === 0) return alert("Добавьте участников");
+        if (member_ids.length === 0) return alert("Добавьте хотя бы одного участника");
         
         try {
             await api("/api/chats/", {
@@ -244,17 +262,19 @@ if (chatModal) {
             });
             chatModal.style.display = "none";
             loadChats();
-        } catch (e) { alert("Ошибка: " + e.message); }
+        } catch (e) { 
+            alert("Ошибка: " + e.message); 
+        }
     });
 }
 
 // ==========================================
-// 5. УПРАВЛЕНИЕ УЧАСТНИКАМИ (ДОБАВЛЕНИЕ И УДАЛЕНИЕ)
+// 5. УПРАВЛЕНИЕ УЧАСТНИКАМИ
 // ==========================================
 const addMemberModal = document.getElementById("add-member-modal");
 const membersListContainer = document.getElementById("members-list-container");
 
-// Открытие модалки добавления
+// Обработчик красной кнопки "+"
 document.getElementById("add-member-btn")?.addEventListener("click", async () => {
     if (!currentChatId) return alert("Сначала выберите чат");
     
@@ -407,6 +427,8 @@ if (searchInput) {
             searchDropdown.classList.remove("hidden");
             return;
         }
+        
+        // Секция Пользователи (всегда показываем)
         if (data.users.length > 0) {
             const usersHeader = document.createElement("div");
             usersHeader.className = "search-section-header";
@@ -420,24 +442,34 @@ if (searchInput) {
                 searchDropdown.appendChild(item);
             });
         }
-        if (data.chats.length > 0) {
+
+        // Секция Чаты (ПОКАЗЫВАЕМ ТОЛЬКО CLASS И CUSTOM, СКРЫВАЕМ DM)
+        const nonDmChats = data.chats.filter(c => c.type !== "DM");
+        
+        if (nonDmChats.length > 0) {
             const chatsHeader = document.createElement("div");
             chatsHeader.className = "search-section-header";
-            chatsHeader.textContent = "Чаты";
+            chatsHeader.textContent = "Группы и чаты";
             searchDropdown.appendChild(chatsHeader);
-            data.chats.forEach(c => {
+            nonDmChats.forEach(c => {
                 const item = document.createElement("div");
                 item.className = "search-item";
                 item.innerHTML = `<span class="search-icon">💬</span> <b>${escapeHtml(c.title)}</b> <span class="search-meta">(${c.type})</span>`;
                 item.onclick = () => {
-                    openChat(c.id, c.title);
+                    openChat(c.id, c.title, c.type);
                     searchInput.value = "";
                     searchDropdown.classList.add("hidden");
                 };
                 searchDropdown.appendChild(item);
             });
         }
-        searchDropdown.classList.remove("hidden");
+
+        if (data.users.length > 0 || nonDmChats.length > 0) {
+            searchDropdown.classList.remove("hidden");
+        } else {
+             searchDropdown.innerHTML = `<div class="search-empty">Ничего не найдено</div>`;
+             searchDropdown.classList.remove("hidden");
+        }
     }
 
     document.addEventListener("click", (e) => {

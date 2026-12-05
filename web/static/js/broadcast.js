@@ -1,17 +1,19 @@
 const bgList = document.getElementById("broadcast-groups-list");
 const bgModal = document.getElementById("broadcast-modal");
 const confirmModal = document.getElementById("confirm-modal");
-const sendModal = document.getElementById("send-broadcast-modal"); // Убедитесь, что этот ID есть в HTML или добавьте его
+const sendModal = document.getElementById("send-broadcast-modal");
 
-// Элементы внутри модалки создания группы
+// Элементы формы создания группы
 const bgTitleInput = document.getElementById("bg-title");
 const targetSearchInput = document.getElementById("target-search");
 const targetListContainer = document.getElementById("target-list");
 const selectedTargetsContainer = document.getElementById("selected-targets");
+const broadcastTextInput = document.getElementById("broadcast-text");
 
-let bgTargets = [];
+let bgTargets = []; // Хранит объекты { id, type, name }
 let pendingAction = null;
-let availableTargets = []; // Кэш пользователей и чатов
+let availableTargets = [];
+let currentBroadcastGroupId = null;
 
 // ==========================================
 // 1. КАСТОМНЫЙ CONFIRM
@@ -57,8 +59,8 @@ async function loadBroadcastGroups() {
                 <div class="broadcast-card-title">${escapeHtml(g.title)}</div>
                 <div class="broadcast-card-meta">${g.targets_count || 0} целей</div>
                 <div style="margin-top:12px; display:flex; gap:8px;">
-                    <button class="btn btn-primary" style="flex:1" data-send="${g.id}">Отправить</button>
-                    <button class="btn btn-danger" data-del="${g.id}">Удалить</button>
+                    <button class="btn btn-primary" style="flex:1; padding:8px;" data-send="${g.id}">Отправить</button>
+                    <button class="btn btn-danger" style="padding:8px;" data-del="${g.id}">Удалить</button>
                 </div>`;
             bgList.appendChild(el);
         });
@@ -75,32 +77,30 @@ async function loadBroadcastGroups() {
 }
 
 // ==========================================
-// 3. СОЗДАНИЕ ГРУППЫ (С ПОИСКОМ)
+// 3. СОЗДАНИЕ ГРУППЫ (С ПОИСКОМ И ФИЛЬТРАЦИЕЙ DM)
 // ==========================================
 document.getElementById("new-broadcast-btn")?.addEventListener("click", async () => {
     bgTargets = [];
     bgTitleInput.value = "";
     renderSelectedTargets();
     
-    // Загружаем доступные цели один раз при открытии
-    if (availableTargets.length === 0) {
-        targetListContainer.innerHTML = "<div style='padding:10px'>Загрузка...</div>";
-        try {
-            const [users, chats] = await Promise.all([
-                api("/api/users/?page=1&limit=100"),
-                api("/api/chats/?page=1&limit=100")
-            ]);
-            
-            availableTargets = [
-                ...users.items.map(u => ({ id: u.id, type: "USER", name: u.full_name, sub: u.role })),
-                ...chats.items.map(c => ({ id: c.id, type: "CHAT", name: c.title || "ЛС", sub: c.type }))
-            ];
-            renderTargetList("");
-        } catch (e) {
-            targetListContainer.innerHTML = "<div style='color:red; padding:10px'>Ошибка</div>";
-        }
-    } else {
+    targetListContainer.innerHTML = "<div style='padding:10px; text-align:center'>Загрузка...</div>";
+    try {
+        const [users, chats] = await Promise.all([
+            api("/api/users/?page=1&limit=100"),
+            api("/api/chats/?page=1&limit=100")
+        ]);
+        
+        availableTargets = [
+            ...users.items.map(u => ({ id: u.id, type: "USER", name: u.full_name, sub: u.role })),
+            // ИСПРАВЛЕНИЕ: Фильтруем чаты, исключая тип DM
+            ...chats.items
+                .filter(c => c.type !== "DM") 
+                .map(c => ({ id: c.id, type: "CHAT", name: c.title || "Без названия", sub: c.type }))
+        ];
         renderTargetList("");
+    } catch (e) {
+        targetListContainer.innerHTML = "<div style='color:red; padding:10px'>Ошибка</div>";
     }
     
     bgModal.style.display = "flex";
@@ -108,11 +108,8 @@ document.getElementById("new-broadcast-btn")?.addEventListener("click", async ()
 
 bgModal?.querySelectorAll("[data-close]").forEach(b => b.onclick = () => bgModal.style.display = "none");
 
-// Поиск по целям
 if (targetSearchInput) {
-    targetSearchInput.addEventListener("input", (e) => {
-        renderTargetList(e.target.value);
-    });
+    targetSearchInput.addEventListener("input", (e) => renderTargetList(e.target.value));
 }
 
 function renderTargetList(query) {
@@ -120,7 +117,7 @@ function renderTargetList(query) {
     const filtered = availableTargets.filter(t => t.name.toLowerCase().includes(q));
     
     if (filtered.length === 0) {
-        targetListContainer.innerHTML = "<div style='padding:10px; color:var(--text-muted)'>Ничего не найдено</div>";
+        targetListContainer.innerHTML = "<div style='padding:10px; text-align:center; color:var(--text-muted)'>Ничего не найдено</div>";
         return;
     }
 
@@ -139,14 +136,16 @@ function renderTargetList(query) {
     }).join("");
 
     targetListContainer.querySelectorAll(".target-item").forEach(item => {
-        item.onclick = () => toggleTarget(item.dataset.id, item.dataset.type, item.querySelector('div div').textContent);
+        item.onclick = () => toggleTarget(item.dataset.id, item.dataset.type);
     });
 }
 
-function toggleTarget(id, type, name) {
+function toggleTarget(id, type) {
     const index = bgTargets.findIndex(t => t.id === id && t.type === type);
+    const original = availableTargets.find(a => a.id === id && a.type === type);
+    
     if (index === -1) {
-        bgTargets.push({ id, type });
+        if (original) bgTargets.push({ id, type, name: original.name });
     } else {
         bgTargets.splice(index, 1);
     }
@@ -155,16 +154,12 @@ function toggleTarget(id, type, name) {
 }
 
 function renderSelectedTargets() {
-    selectedTargetsContainer.innerHTML = bgTargets.map((t, i) => {
-        const original = availableTargets.find(a => a.id === t.id && a.type === t.type);
-        const name = original ? original.name : `${t.type}: ${t.id}`;
-        return `
-            <div class="target-tag">
-                ${escapeHtml(name)}
-                <span class="remove" onclick="removeTarget(${i})">×</span>
-            </div>
-        `;
-    }).join("");
+    selectedTargetsContainer.innerHTML = bgTargets.map((t, i) => `
+        <div class="target-tag">
+            ${escapeHtml(t.name)}
+            <span class="remove" onclick="removeTarget(${i})">×</span>
+        </div>
+    `).join("");
 }
 
 window.removeTarget = function(index) {
@@ -179,9 +174,10 @@ document.getElementById("bg-save")?.addEventListener("click", async () => {
     if (bgTargets.length === 0) return alert("Выберите хотя бы одну цель");
     
     try {
+        // Отправляем массив объектов, как требует бэкенд
         await api("/api/broadcasts/groups", {
             method: "POST",
-            body: JSON.stringify({ title, targets: bgTargets }),
+            body: JSON.stringify({ title, targets: bgTargets }), 
         });
         bgModal.style.display = "none";
         loadBroadcastGroups();
@@ -191,14 +187,29 @@ document.getElementById("bg-save")?.addEventListener("click", async () => {
 });
 
 // ==========================================
-// 4. ОТПРАВКА РАССЫЛКИ (БЕЗ PROMPT)
+// 4. ОТПРАВКА РАССЫЛКИ (МОДАЛКА ВМЕСТО PROMPT)
 // ==========================================
 function openSendModal(groupId) {
-    // Здесь можно реализовать отдельную модалку для ввода текста
-    // Для простоты используем prompt, но если нужно красиво - создайте HTML элемент send-broadcast-modal
-    const text = prompt("Введите текст рассылки:");
-    if (text) sendToGroup(groupId, text);
+    currentBroadcastGroupId = groupId;
+    broadcastTextInput.value = "";
+    sendModal.style.display = "flex";
 }
+
+document.getElementById("confirm-send-broadcast")?.addEventListener("click", async () => {
+    const text = broadcastTextInput.value.trim();
+    if (!text) return;
+    
+    try {
+        await api("/api/broadcasts/send", {
+            method: "POST",
+            body: JSON.stringify({ target: { type: "BROADCAST_GROUP", id: currentBroadcastGroupId }, text }),
+        });
+        sendModal.style.display = "none";
+        alert("Рассылка успешно отправлена!");
+    } catch (e) { 
+        alert("Ошибка отправки: " + e.message); 
+    }
+});
 
 async function deleteGroup(id) {
     try {
@@ -206,28 +217,6 @@ async function deleteGroup(id) {
         loadBroadcastGroups();
     } catch (e) { 
         alert("Ошибка: " + e.message); 
-    }
-}
-
-async function sendToGroup(id, text) {
-    try {
-        await api("/api/broadcasts/send", {
-            method: "POST",
-            body: JSON.stringify({ target: { type: "BROADCAST_GROUP", id }, text }),
-        });
-        // Можно добавить красивое уведомление вместо alert
-        const btn = document.querySelector(`[data-send="${id}"]`);
-        if(btn) {
-            const originalText = btn.textContent;
-            btn.textContent = "Отправлено!";
-            btn.style.backgroundColor = "#4caf50";
-            setTimeout(() => {
-                btn.textContent = originalText;
-                btn.style.backgroundColor = "";
-            }, 2000);
-        }
-    } catch (e) { 
-        alert("Ошибка отправки: " + e.message); 
     }
 }
 

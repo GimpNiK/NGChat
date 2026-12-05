@@ -627,3 +627,262 @@ body.login-page {
     color: var(--accent);
     font-weight: bold;
 }
+/* ... (существующие стили) ... */
+
+/* Стили для выбора целей в рассылке */
+.target-item {
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--border-color);
+    transition: 0.2s;
+}
+.target-item:last-child { border-bottom: none; }
+.target-item:hover { background-color: var(--bg-hover); }
+.target-item.selected { background-color: var(--bg-active); border-left: 3px solid var(--accent); }
+
+.target-tag {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-main);
+}
+.target-tag .remove {
+    cursor: pointer;
+    color: var(--accent);
+    font-weight: bold;
+    margin-left: 4px;
+}
+.target-tag .remove:hover { color: #d32f2f; }
+
+.broadcast-card {
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    margin-bottom: 12px;
+    transition: 0.2s;
+}
+.broadcast-card:hover {
+    border-color: var(--accent);
+    box-shadow: var(--shadow-mat);
+}
+.broadcast-card-title {
+    font-weight: bold;
+    color: var(--text-main);
+    margin-bottom: 4px;
+}
+.broadcast-card-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+/* Улучшенные кнопки */
+.btn-primary {
+    background-color: var(--accent);
+    color: #F4EFEF;
+    border: none;
+    padding: 10px 20px;
+    border-radius: var(--radius);
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.btn-primary:hover {
+    background-color: var(--accent-hover);
+    box-shadow: 0 4px 12px rgba(137, 36, 34, 0.2);
+}
+.btn-danger {
+    background-color: #ef5350;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: var(--radius);
+    font-weight: bold;
+    cursor: pointer;
+}
+.btn-danger:hover { background-color: #d32f2f; }
+
+.icon-btn.danger {
+    background-color: var(--accent);
+    color: white;
+}
+.icon-btn.danger:hover {
+    background-color: var(--accent-hover);
+}
+/* Стили для полей ввода внутри модальных окон */
+.modal .chat-input {
+    width: 100%;
+    margin-bottom: 15px;
+    background-color: var(--bg-main);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+}
+
+.modal .chat-input:focus {
+    border-color: var(--accent);
+}
+
+/* Стили для кнопок в модальных окнах */
+.modal .btn-primary {
+    background-color: var(--accent);
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.modal .btn-primary:hover {
+    background-color: var(--accent-hover);
+}
+
+.modal .btn-cancel {
+    background: transparent;
+    color: var(--text-muted);
+    border: none;
+    padding: 10px 20px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.modal .btn-cancel:hover {
+    color: var(--text-main);
+}
+
+/* Красная кнопка добавления участника */
+.icon-btn.danger {
+    background-color: var(--accent);
+    color: white;
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.icon-btn.danger:hover {
+    background-color: var(--accent-hover);
+    transform: scale(1.05);
+}
+/* ============================================
+   Custom Checkboxes for Chat Creation
+   ============================================ */
+
+/* Скрываем стандартный чекбокс */
+.c-member-check {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--border-color);
+    border-radius: 50%; /* Делаем круглым */
+    background-color: var(--bg-main);
+    cursor: pointer;
+    position: relative;
+    transition: all 0.2s ease;
+    margin-right: 12px;
+    flex-shrink: 0;
+}
+
+/* Состояние при наведении */
+.c-member-check:hover {
+    border-color: var(--accent);
+    background-color: var(--bg-hover);
+}
+
+/* Состояние "Выбрано" */
+.c-member-check:checked {
+    background-color: var(--accent);
+    border-color: var(--accent);
+}
+
+/* Рисуем галочку внутри через псевдо-элемент */
+.c-member-check:checked::after {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 2px;
+    width: 5px;
+    height: 10px;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+/* Стилизация строки пользователя в модалке */
+.user-row {
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--border-color);
+    transition: background 0.2s;
+}
+
+.user-row:hover {
+    background-color: var(--bg-hover);
+}
+
+.user-row:last-child {
+    border-bottom: none;
+}
+
+.user-row-info {
+    flex: 1;
+}
+
+.user-row-name {
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--text-main);
+}
+
+.user-row-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+/* ---------- Top Header Update with Logo ---------- */
+.top-header {
+    height: 70px; /* Немного увеличим высоту для логотипа */
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    box-shadow: var(--shadow-mat);
+    z-index: 20;
+    flex-shrink: 0;
+}
+
+.top-header-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.header-logo {
+    height: 42px;
+    width: auto;
+    display: block;
+}
+
+.top-header-title {
+    font-weight: 800;
+    font-size: 18px;
+    color: var(--text-main);
+    letter-spacing: -0.5px;
+}
