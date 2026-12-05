@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>TulSU NGChat — Преподаватель</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <link rel="stylesheet" href="/static/css/styles-layout.css">
+    <link rel="stylesheet" href="/static/css/template-teacher.css">
+    <link rel="icon" href="/static/images/logotype.ico">
+</head>
+<body class="template-teacher">
+    <header class="top-header">
+        <div class="top-header-title">TulSU NGChat</div>
+        <button class="btn btn-secondary" onclick="logout()">Выйти</button>
+    </header>
+
+    <div class="main-layout">
+        <section class="chat-list-panel">
+            <div class="search-container">
+                <input type="text" class="search-input" id="chat-search" placeholder="Поиск чата или пользователя...">
+            </div>
+            <div class="tabs">
+                <button class="tab active" data-tab="all">Все</button>
+                <button class="tab" data-tab="CLASS">Группы</button>
+                <button class="tab" data-tab="DM">ЛС</button>
+            </div>
+            <button class="btn btn-primary new-chat-btn" id="new-chat-btn">+ Создать чат</button>
+            <div class="chat-list" id="chat-list"></div>
+        </section>
+
+        <section class="chat-area">
+            <div class="chat-watermark">
+                <img src="/static/images/logotype_full.svg" alt="">
+            </div>
+            <header class="chat-header">
+                <div class="chat-header-title" id="chat-title">Выберите чат</div>
+                <div class="chat-header-actions">
+                    <input type="text" class="chat-header-search" id="msg-search" placeholder="Поиск в чате...">
+                    <button class="btn btn-secondary" id="add-member-btn" title="Добавить участника">+ Участник</button>
+                </div>
+            </header>
+            <div class="messages-container" id="messages-container"></div>
+            <div class="chat-input-area">
+                <input type="text" class="chat-input" id="message-input" placeholder="Напишите сообщение...">
+                <button class="send-btn" id="send-btn">Отправить</button>
+            </div>
+        </section>
+
+        <!-- Правая панель -->
+<div class="right-panel">
+    <!-- Секция Рассылок -->
+    <div class="panel-section">
+        <div class="panel-title">Рассылки</div>
+        <button id="new-broadcast-btn" class="btn btn-primary" style="width:100%; margin-bottom:10px;">+ Новая группа</button>
+        <input type="text" id="broadcast-search" class="chat-input" placeholder="Поиск групп..." style="margin-bottom:10px;">
+        <div id="broadcast-groups-list"></div>
+    </div>
+
+    <!-- Секция Участников текущего чата -->
+    <div class="panel-section" style="flex:1; display:flex; flex-direction:column;">
+        <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center;">
+            Участники
+            <button id="add-member-btn" class="icon-btn" title="Добавить участника">➕</button>
+        </div>
+        <!-- Сюда JS будет рендерить список участников с кнопками удаления -->
+        <div id="members-list-container" style="overflow-y:auto; flex:1;">
+            <div style="padding:10px; color:var(--text-muted); font-size:13px;">Выберите чат, чтобы увидеть участников</div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно добавления участника (уже должна быть в HTML, проверьте ID) -->
+<div id="add-member-modal" class="modal-overlay">
+    <div class="modal">
+        <h2>Добавить участника</h2>
+        <div id="add-member-list" style="max-height:300px; overflow-y:auto;">
+            <!-- Список для выбора -->
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-cancel" data-close>Закрыть</button>
+        </div>
+    </div>
+</div>
+    </div>
+
+    <!-- Модалка создания чата -->
+    <div class="modal-overlay" id="chat-modal">
+        <div class="modal">
+            <h2>Создать чат</h2>
+            <input type="text" class="input" id="c-title" placeholder="Название чата *">
+            <div class="panel-title" style="margin-top:12px;">Участники</div>
+            <div id="c-members" style="max-height:240px; overflow-y:auto;"></div>
+            <div class="modal-actions">
+                <button class="btn-cancel" data-close>Отмена</button>
+                <button class="btn btn-primary" id="c-save">Создать</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модалка добавления участника -->
+    <div class="modal-overlay" id="add-member-modal">
+        <div class="modal">
+            <h2>Добавить участника</h2>
+            <div id="add-member-list" style="max-height:300px; overflow-y:auto;"></div>
+            <div class="modal-actions">
+                <button class="btn-cancel" data-close>Закрыть</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модалка рассылок -->
+   <!-- Модальное окно создания группы -->
+<div id="broadcast-modal" class="modal-overlay">
+    <div class="modal" style="width: 500px;">
+        <h2>Новая группа рассылки</h2>
+        
+        <div style="margin-bottom: 15px;">
+            <label class="login-label">Название группы</label>
+            <input type="text" id="bg-title" class="chat-input" placeholder="Например: Все студенты 1 курса">
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <label class="login-label">Поиск участников</label>
+            <input type="text" id="target-search" class="chat-input" placeholder="Начните вводить имя...">
+            
+            <div id="target-list" class="target-selector-list">
+                <!-- Сюда JS будет рендерить список -->
+            </div>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <label class="login-label">Выбрано:</label>
+            <div id="selected-targets" class="selected-targets-preview">
+                <!-- Теги выбранных целей -->
+            </div>
+        </div>
+
+        <div class="modal-actions">
+            <button class="btn btn-cancel" data-close>Отмена</button>
+            <button id="bg-save" class="btn btn-primary">Создать группу</button>
+        </div>
+    </div>
+</div>
+
+    <!-- Модалка подтверждения -->
+    <div class="modal-overlay" id="confirm-modal">
+        <div class="modal" style="max-width: 400px;">
+            <h2 id="confirm-title">Подтверждение</h2>
+            <p id="confirm-text" style="margin: 16px 0; color: var(--text-muted);"></p>
+            <div class="modal-actions">
+                <button class="btn-cancel" id="confirm-cancel">Отмена</button>
+                <button class="btn btn-danger" id="confirm-ok">Подтвердить</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/auth-guard.js"></script>
+    <script src="/static/js/ws-client.js"></script>
+    <script src="/static/js/chat.js"></script>
+    <script src="/static/js/broadcast.js"></script>
+</body>
+</html>

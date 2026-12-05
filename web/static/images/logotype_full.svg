@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 150" width="360" height="150">
+  <defs>
+    <linearGradient id="iconGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#A12B29"/>
+      <stop offset="100%" stop-color="#892422"/>
+    </linearGradient>
+    <filter id="iconShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#892422" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+
+  <!-- ===== ЗАДНИЙ ФОН (желтоватый, скруглённый прямоугольник) ===== -->
+  <rect x="10" y="10" width="340" height="130" rx="18" ry="18"
+        fill="#FFF8DC"/>
+
+  <!-- ===== ИКОНКА ===== -->
+  <rect x="25" y="25" width="100" height="100" rx="24" ry="24"
+        fill="url(#iconGrad)" filter="url(#iconShadow)"/>
+  <rect x="25" y="25" width="100" height="50" rx="24" ry="24"
+        fill="#FFFFFF" opacity="0.06"/>
+  <path d="M47 50 H99 Q105 50 105 56 V82 Q105 88 99 88 H71 L59 98 L61 88 H47 Q41 88 41 82 V56 Q41 50 47 50 Z"
+        fill="#F4EFEF"/>
+  <text x="73" y="76"
+        font-family="Arial, Helvetica, sans-serif"
+        font-size="26" font-weight="700"
+        fill="#892422" text-anchor="middle">NG</text>
+
+  <!-- ===== ТЕКСТОВАЯ ЧАСТЬ ===== -->
+  <text x="140" y="62"
+        font-family="Arial, Helvetica, sans-serif"
+        font-size="20" font-weight="600"
+        fill="#8A7575" letter-spacing="1">TulSU</text>
+
+  <text x="140" y="102"
+        font-family="Arial, Helvetica, sans-serif"
+        font-size="40" font-weight="700"
+        fill="#892422" letter-spacing="1">NGChat</text>
+</svg>

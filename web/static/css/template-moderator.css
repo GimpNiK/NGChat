@@ -1,0 +1,2 @@
+/* Модератор: скрываем layout чата, показываем только таблицу */
+.template-moderator .main-layout { display: none; }

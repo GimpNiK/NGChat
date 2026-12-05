@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Вход — TulSU NGChat</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body class="login-page">
+    <form class="login-card" id="step-email">
+        <div class="login-brand">
+            <img src="/static/images/logotype_full.svg" alt="TulSU" class="login-logo">
+        </div>
+        <div class="login-title">Вход в систему</div>
+        <div class="login-subtitle">Введите корпоративную почту, чтобы получить код</div>
+        <div class="login-step">
+            <label class="login-label" for="email">Email</label>
+            <input type="email" id="email" class="input" placeholder="user@tulsu.ru" required autocomplete="email">
+            <button type="submit" class="btn btn-primary login-submit">Получить код</button>
+        </div>
+        <div class="login-msg" id="login-msg"></div>
+    </form>
+
+    <form class="login-card hidden" id="step-code">
+        <div class="login-brand">
+            <img src="/static/images/logotype_full.svg" alt="TulSU" class="login-logo">
+        </div>
+        <div class="login-title">Подтверждение</div>
+        <div class="login-hint">Код отправлен на <b id="sent-email"></b></div>
+        <div class="login-step">
+            <label class="login-label" for="code">Код из письма</label>
+            <input type="text" id="code" class="input login-code-input" maxlength="6" placeholder="••••••" required autocomplete="one-time-code">
+            <button type="submit" class="btn btn-primary login-submit">Войти</button>
+        </div>
+        <button type="button" class="btn btn-secondary login-back" id="back-to-email">← Другая почта</button>
+        <div class="login-msg" id="login-msg"></div>
+    </form>
+
+    <script src="/static/js/login.js"></script>
+</body>
+</html>

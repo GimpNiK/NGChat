@@ -1,0 +1,5 @@
+/* Студент: без правой панели, без поиска в чате, без создания чата */
+.template-student .right-panel { display: none; }
+.template-student .chat-header-search { display: none; }
+.template-student .chat-header-actions { display: none; }
+.template-student .new-chat-btn { display: none; }

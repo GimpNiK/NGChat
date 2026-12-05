@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>TulSU NGChat — Модератор</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <link rel="stylesheet" href="/static/css/styles-layout.css">
+    <link rel="stylesheet" href="/static/css/template-moderator.css">
+    <link rel="icon" href="/static/images/logotype.ico">
+</head>
+<body class="template-moderator">
+    <header class="top-header">
+        <div class="top-header-title">Администрирование пользователей</div>
+        <button class="btn btn-secondary" onclick="logout()">🚪 Выйти</button>
+    </header>
+
+    <main class="users-main">
+        <div class="users-toolbar">
+            <button class="btn btn-primary" id="new-user-btn">+ Новый пользователь</button>
+            <input type="text" class="input users-search" id="user-search" placeholder="Поиск по ФИО...">
+            <select class="select users-filter" id="user-role-filter">
+                <option value="">Все роли</option>
+                <option value="STUDENT">Студенты</option>
+                <option value="TEACHER">Преподаватели</option>
+                <option value="SUPER_TEACHER">Деканат</option>
+                <option value="MODERATOR">Модераторы</option>
+            </select>
+            <div class="users-count" id="users-count"></div>
+        </div>
+
+        <div class="users-table-wrap">
+            <table class="users-table">
+                <thead>
+                    <tr>
+                        <th>ФИО</th>
+                        <th>Роль</th>
+                        <th>Группа / Должность</th>
+                        <th>Email</th>
+                        <th>Телефон</th>
+                        <th>Последний вход</th>
+                        <th style="width:110px;">Действия</th>
+                    </tr>
+                </thead>
+                <tbody id="users-list"></tbody>
+            </table>
+        </div>
+    </main>
+
+    <div class="modal-overlay" id="user-modal">
+        <div class="modal">
+            <h2 id="user-modal-title">Новый пользователь</h2>
+            <select class="select" id="u-role">
+                <option value="STUDENT">Студент</option>
+                <option value="TEACHER">Преподаватель</option>
+                <option value="SUPER_TEACHER">Деканат</option>
+                <option value="MODERATOR">Модератор</option>
+            </select>
+            <input type="text" class="input" id="u-full-name" placeholder="ФИО *">
+            <input type="text" class="input" id="u-group-name" placeholder="Группа (для студента)">
+            <input type="text" class="input" id="u-grade-book" placeholder="Зачётка (для студента)">
+            <input type="text" class="input" id="u-position" placeholder="Должность (для преподавателя)">
+            <input type="email" class="input" id="u-email" placeholder="Email">
+            <input type="text" class="input" id="u-phone" placeholder="Телефон">
+            <div class="modal-actions">
+                <button class="btn-cancel" data-close>Отмена</button>
+                <button class="btn btn-danger hidden" id="u-delete">Удалить</button>
+                <button class="btn btn-primary" id="u-save">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/auth-guard.js"></script>
+    <script src="/static/js/moderator.js"></script>
+</body>
+</html>

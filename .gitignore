@@ -1,0 +1,29 @@
+# Виртуальные окружения
+venv/
+.venv
+
+# Кэш и байт-код
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Файлы и папки, создаваемые при упаковке
+dist/
+build/
+*.egg-info/
+
+# Настройки и секреты
+.env
+*.log
+*.pot
+*.sol
+
+# Файлы покрытия и кэши
+.coverage
+*.py,cover
+*.cache/
+
+# Контрольные точки Jupyter Notebook
+.ipynb_checkpoints/
+.vscode/

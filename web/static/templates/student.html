@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>TulSU NGChat — Студент</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <link rel="stylesheet" href="/static/css/styles-layout.css">
+    <link rel="stylesheet" href="/static/css/template-student.css">
+    <link rel="icon" href="/static/images/logotype.ico">
+</head>
+<body class="template-student">
+    <header class="top-header">
+        <div class="top-header-title">TulSU NGChat</div>
+        <button class="btn btn-secondary" onclick="logout()">🚪 Выйти</button>
+    </header>
+
+    <div class="main-layout">
+        <section class="chat-list-panel">
+            <div class="search-container">
+                <input type="text" class="search-input" id="chat-search" placeholder="Поиск чата или пользователя...">
+            </div>
+            <div class="tabs">
+                <button class="tab active" data-tab="all">Все</button>
+                <button class="tab" data-tab="CLASS">Группы</button>
+                <button class="tab" data-tab="DM">ЛС</button>
+            </div>
+            <div class="chat-list" id="chat-list"></div>
+        </section>
+
+        <section class="chat-area">
+            <div class="chat-watermark">
+                <img src="/static/images/logotype_full.svg" alt="">
+            </div>
+            <header class="chat-header">
+                <div class="chat-header-title" id="chat-title">Выберите чат</div>
+            </header>
+            <div class="messages-container" id="messages-container"></div>
+            <div class="chat-input-area">
+                <input type="text" class="chat-input" id="message-input" placeholder="Напишите сообщение...">
+                <button class="send-btn" id="send-btn">Отправить</button>
+            </div>
+        </section>
+    </div>
+
+    <script src="/static/js/auth-guard.js"></script>
+    <script src="/static/js/ws-client.js"></script>
+    <script src="/static/js/chat.js"></script>
+</body>
+</html>
