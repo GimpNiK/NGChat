@@ -10,24 +10,32 @@
 </head>
 <body class="template-moderator">
     <header class="top-header">
-        <div class="top-header-title">Администрирование пользователей</div>
-        <button class="btn btn-secondary" onclick="logout()">🚪 Выйти</button>
+        <!-- Кнопка-бренд для открытия справки -->
+        <button class="brand-trigger" onclick="toggleHelpModal()">
+            <img src="/static/images/logotype.svg" alt="Logo" class="header-logo">
+            <span class="top-header-title">TulSU NGChat Admin</span>
+        </button>
+        
+        <div class="header-right">
+            <div class="user-info" id="header-user-name">Загрузка...</div>
+            <button class="btn btn-secondary" onclick="logout()">🚪 Выйти</button>
+        </div>
     </header>
 
-    <main class="users-main">
+    <div class="users-main">
         <div class="users-toolbar">
-            <button class="btn btn-primary" id="new-user-btn">+ Новый пользователь</button>
-            <input type="text" class="input users-search" id="user-search" placeholder="Поиск по ФИО...">
-            <select class="select users-filter" id="user-role-filter">
+            <button id="new-user-btn" class="btn btn-primary">+ Новый пользователь</button>
+            <input type="text" id="user-search" class="search-input users-search" placeholder="Поиск по ФИО...">
+            <select id="user-role-filter" class="search-input users-filter">
                 <option value="">Все роли</option>
                 <option value="STUDENT">Студенты</option>
                 <option value="TEACHER">Преподаватели</option>
                 <option value="SUPER_TEACHER">Деканат</option>
                 <option value="MODERATOR">Модераторы</option>
             </select>
-            <div class="users-count" id="users-count"></div>
+            <div class="users-count" id="users-count">0 записей</div>
         </div>
-
+        
         <div class="users-table-wrap">
             <table class="users-table">
                 <thead>
@@ -38,38 +46,112 @@
                         <th>Email</th>
                         <th>Телефон</th>
                         <th>Последний вход</th>
-                        <th style="width:110px;">Действия</th>
+                        <th>Действия</th>
                     </tr>
                 </thead>
-                <tbody id="users-list"></tbody>
+                <tbody id="users-list">
+                    <!-- JS заполнит это -->
+                </tbody>
             </table>
         </div>
-    </main>
+    </div>
 
-    <div class="modal-overlay" id="user-modal">
+    <!-- Модалка пользователя -->
+    <div id="user-modal" class="modal-overlay">
         <div class="modal">
             <h2 id="user-modal-title">Новый пользователь</h2>
-            <select class="select" id="u-role">
+            <label class="login-label">Роль</label>
+            <select id="u-role" class="chat-input" style="width:100%; margin-bottom:15px;">
                 <option value="STUDENT">Студент</option>
                 <option value="TEACHER">Преподаватель</option>
                 <option value="SUPER_TEACHER">Деканат</option>
                 <option value="MODERATOR">Модератор</option>
             </select>
-            <input type="text" class="input" id="u-full-name" placeholder="ФИО *">
-            <input type="text" class="input" id="u-group-name" placeholder="Группа (для студента)">
-            <input type="text" class="input" id="u-grade-book" placeholder="Зачётка (для студента)">
-            <input type="text" class="input" id="u-position" placeholder="Должность (для преподавателя)">
-            <input type="email" class="input" id="u-email" placeholder="Email">
-            <input type="text" class="input" id="u-phone" placeholder="Телефон">
+            
+            <label class="login-label">ФИО</label>
+            <input type="text" id="u-full-name" class="chat-input" style="width:100%; margin-bottom:15px;">
+            
+            <label class="login-label">Группа (для студентов)</label>
+            <input type="text" id="u-group-name" class="chat-input" style="width:100%; margin-bottom:15px;">
+            
+            <label class="login-label">Зачетная книжка</label>
+            <input type="text" id="u-grade-book" class="chat-input" style="width:100%; margin-bottom:15px;">
+            
+            <label class="login-label">Должность (для преподов)</label>
+            <input type="text" id="u-position" class="chat-input" style="width:100%; margin-bottom:15px;">
+            
+            <label class="login-label">Email</label>
+            <input type="email" id="u-email" class="chat-input" style="width:100%; margin-bottom:15px;">
+            
+            <label class="login-label">Телефон</label>
+            <input type="tel" id="u-phone" class="chat-input" style="width:100%; margin-bottom:15px;">
+            
             <div class="modal-actions">
-                <button class="btn-cancel" data-close>Отмена</button>
-                <button class="btn btn-danger hidden" id="u-delete">Удалить</button>
-                <button class="btn btn-primary" id="u-save">Сохранить</button>
+                <button class="btn btn-cancel" data-close>Отмена</button>
+                <button id="u-delete" class="btn btn-danger hidden">Удалить</button>
+                <button id="u-save" class="btn btn-primary">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- НОВЫЙ БЛОК: Справка (Футер-модалка) -->
+    <div id="help-footer" class="help-footer-overlay">
+        <div class="help-footer-content">
+            <div class="help-header">
+                <div class="help-brand">
+                    <img src="/static/images/logotype.svg" alt="Logo" style="height:32px;">
+                    <span>TulSU NGChat v0.1 (Admin Panel)</span>
+                </div>
+                <button class="close-help-btn" onclick="toggleHelpModal()">✕</button>
+            </div>
+            <div class="help-grid">
+                <div class="help-col">
+                    <h4>Панель администратора</h4>
+                    <p>Здесь вы можете управлять пользователями системы, назначать роли и блокировать доступ.</p>
+                </div>
+                <div class="help-col">
+                    <h4>Безопасность</h4>
+                    <ul>
+                        <li>Не передавайте учетные данные третьим лицам.</li>
+                        <li>При увольнении сотрудников немедленно удаляйте их аккаунты.</li>
+                    </ul>
+                </div>
+                <div class="help-col">
+                    <h4>Поддержка</h4>
+                    <p>Главный системный администратор:</p>
+                    <p class="accent-text">admin@tsu.tula.ru</p>
+                </div>
+            </div>
+            <div class="help-copyright">
+                © 2026 TulSU. Департамент информационной безопасности.
             </div>
         </div>
     </div>
 
     <script src="/static/js/auth-guard.js"></script>
     <script src="/static/js/moderator.js"></script>
+    
+    <script>
+        // Скрипт для отображения имени пользователя в шапке
+        if (window.CURRENT_USER) {
+            document.getElementById("header-user-name").textContent = window.CURRENT_USER.full_name;
+        } else {
+            const wait = setInterval(() => {
+                if (window.CURRENT_USER) { 
+                    clearInterval(wait); 
+                    document.getElementById("header-user-name").textContent = window.CURRENT_USER.full_name; 
+                }
+            }, 100);
+        }
+
+        function toggleHelpModal() {
+            const modal = document.getElementById("help-footer");
+            if (modal.style.display === "flex") {
+                modal.style.display = "none";
+            } else {
+                modal.style.display = "flex";
+            }
+        }
+    </script>
 </body>
 </html>

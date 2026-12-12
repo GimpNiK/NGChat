@@ -10,13 +10,17 @@
 </head>
 <body class="template-student">
     <header class="top-header">
-    <div class="top-header-brand">
-        <!-- Логотип -->
-        <img src="/static/images/logotype.svg" alt="TulSU NGChat Logo" class="header-logo">
-        <span class="top-header-title">TulSU NGChat</span>
-    </div>
-    <button class="btn btn-secondary" onclick="logout()">🚪 Выйти</button>
-</header>
+        <!-- Кнопка-бренд для открытия справки -->
+        <button class="brand-trigger" onclick="toggleHelpModal()">
+            <img src="/static/images/logotype.svg" alt="Logo" class="header-logo">
+            <span class="top-header-title">TulSU NGChat</span>
+        </button>
+        
+        <div class="header-right">
+            <div class="user-info" id="header-user-name">Загрузка...</div>
+            <button class="btn btn-secondary" onclick="logout()">🚪 Выйти</button>
+        </div>
+    </header>
 
     <div class="main-layout">
         <section class="chat-list-panel">
@@ -46,8 +50,64 @@
         </section>
     </div>
 
+    <!-- НОВЫЙ БЛОК: Справка (Футер-модалка) -->
+    <div id="help-footer" class="help-footer-overlay">
+        <div class="help-footer-content">
+            <div class="help-header">
+                <div class="help-brand">
+                    <img src="/static/images/logotype.svg" alt="Logo" style="height:32px;">
+                    <span>TulSU NGChat v0.1 (Student)</span>
+                </div>
+                <button class="close-help-btn" onclick="toggleHelpModal()">✕</button>
+            </div>
+            <div class="help-grid">
+                <div class="help-col">
+                    <h4>О системе</h4>
+                    <p>Корпоративный мессенджер Тульского государственного университета.</p>
+                </div>
+                <div class="help-col">
+                    <h4>Горячие клавиши</h4>
+                    <ul>
+                        <li><b>Enter</b> — Отправить сообщение</li>
+                        <li><b>Shift + Enter</b> — Новая строка</li>
+                    </ul>
+                </div>
+                <div class="help-col">
+                    <h4>Поддержка</h4>
+                    <p>По техническим вопросам обращайтесь в отдел ИТ-сопровождения ТулГУ.</p>
+                    <p class="accent-text">it-support@tsu.tula.ru</p>
+                </div>
+            </div>
+            <div class="help-copyright">
+                © 2026 TulSU. Все права защищены.
+            </div>
+        </div>
+    </div>
+
     <script src="/static/js/auth-guard.js"></script>
-    <script src="/static/js/ws-client.js"></script>
     <script src="/static/js/chat.js"></script>
+    
+    <script>
+        // Скрипт для отображения имени пользователя в шапке
+        if (window.CURRENT_USER) {
+            document.getElementById("header-user-name").textContent = window.CURRENT_USER.full_name;
+        } else {
+            const wait = setInterval(() => {
+                if (window.CURRENT_USER) { 
+                    clearInterval(wait); 
+                    document.getElementById("header-user-name").textContent = window.CURRENT_USER.full_name; 
+                }
+            }, 100);
+        }
+
+        function toggleHelpModal() {
+            const modal = document.getElementById("help-footer");
+            if (modal.style.display === "flex") {
+                modal.style.display = "none";
+            } else {
+                modal.style.display = "flex";
+            }
+        }
+    </script>
 </body>
 </html>

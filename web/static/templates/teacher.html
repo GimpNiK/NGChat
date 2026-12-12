@@ -10,16 +10,20 @@
 </head>
 <body class="template-teacher">
     <header class="top-header">
-    <div class="top-header-brand">
-        <!-- Логотип -->
-        <img src="/static/images/logotype.svg" alt="TulSU NGChat Logo" class="header-logo">
-        <span class="top-header-title">TulSU NGChat</span>
-    </div>
-    <button class="btn btn-secondary" onclick="logout()">🚪 Выйти</button>
+        <!-- Кнопка-бренд для открытия справки -->
+        <button class="brand-trigger" onclick="toggleHelpModal()">
+            <img src="/static/images/logotype.svg" alt="Logo" class="header-logo">
+            <span class="top-header-title">TulSU NGChat</span>
+        </button>
+        
+        <div class="header-right">
+            <div class="user-info" id="header-user-name">Загрузка...</div>
+            <button class="btn btn-secondary" onclick="logout()">🚪 Выйти</button>
+        </div>
     </header>
 
     <div class="main-layout">
-        <!-- Левая панель: Чаты -->
+        <!-- ... (остальной контент без изменений) ... -->
         <section class="chat-list-panel">
             <div class="search-container">
                 <input type="text" class="search-input" id="chat-search" placeholder="Поиск чата или пользователя...">
@@ -33,7 +37,6 @@
             <div class="chat-list" id="chat-list"></div>
         </section>
 
-        <!-- Центральная панель: Сообщения -->
         <section class="chat-area">
             <div class="chat-watermark">
                 <img src="/static/images/logotype_full.svg" alt="">
@@ -48,31 +51,24 @@
             </div>
         </section>
 
-        <!-- Правая панель: Рассылки и Участники -->
         <section class="right-panel">
-            <!-- Секция Рассылок -->
             <div class="panel-section">
                 <div class="panel-title">Рассылки</div>
                 <button id="new-broadcast-btn" class="btn btn-primary" style="width:100%; margin-bottom:10px;">+ Новая группа</button>
                 <input type="text" id="broadcast-search" class="chat-input" placeholder="Поиск групп..." style="margin-bottom:10px; width:100%;">
                 <div id="broadcast-groups-list"></div>
             </div>
-
-            <!-- Секция Участников -->
             <div class="panel-section" style="flex:1; display:flex; flex-direction:column;">
                 <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center;">
                     Участники
-                    <!-- КРАСНАЯ КНОПКА ДОБАВЛЕНИЯ -->
-                    <button id="add-member-btn" class="icon-btn danger" title="Добавить участника" style="background-color: var(--accent); color: white;">+</button>
+                    <button id="add-member-btn" class="icon-btn danger" title="Добавить участника">+</button>
                 </div>
-                <div id="members-list-container" style="overflow-y:auto; flex:1;">
-                    <div style="padding:10px; color:var(--text-muted); font-size:13px;">Выберите чат, чтобы увидеть участников</div>
-                </div>
+                <div id="members-list-container" style="overflow-y:auto; flex:1;"></div>
             </div>
         </section>
     </div>
 
-    <!-- Модалка создания чата -->
+    <!-- Модалки (чат, участники, рассылки, подтверждение) остаются здесь -->
     <div id="chat-modal" class="modal-overlay">
         <div class="modal">
             <h2>Создать чат</h2>
@@ -87,7 +83,6 @@
         </div>
     </div>
 
-    <!-- Модалка добавления участника -->
     <div id="add-member-modal" class="modal-overlay">
         <div class="modal">
             <h2>Добавить участника</h2>
@@ -98,20 +93,16 @@
         </div>
     </div>
 
-    <!-- Модалка создания группы рассылки -->
     <div id="broadcast-modal" class="modal-overlay">
         <div class="modal">
             <h2>Новая группа рассылки</h2>
             <label class="login-label">Название</label>
             <input type="text" id="bg-title" class="chat-input" style="width:100%; margin-bottom:15px;">
-            
-            <label class="login-label">Поиск целей (Чаты/Люди)</label>
+            <label class="login-label">Поиск целей</label>
             <input type="text" id="target-search" class="chat-input" placeholder="Начните вводить имя..." style="width:100%; margin-bottom:5px;">
             <div id="target-list" class="target-selector-list" style="max-height:150px; overflow-y:auto; border:1px solid var(--border-color); border-radius:var(--radius-sm); background:var(--bg-main); margin-bottom:10px;"></div>
-            
             <label class="login-label">Выбрано:</label>
             <div id="selected-targets" class="selected-targets-preview" style="min-height:30px; display:flex; flex-wrap:wrap; gap:5px;"></div>
-
             <div class="modal-actions">
                 <button class="btn btn-cancel" data-close>Отмена</button>
                 <button id="bg-save" class="btn btn-primary">Создать группу</button>
@@ -119,7 +110,6 @@
         </div>
     </div>
 
-    <!-- Модалка отправки рассылки (вместо prompt) -->
     <div id="send-broadcast-modal" class="modal-overlay">
         <div class="modal">
             <h2>Отправка рассылки</h2>
@@ -132,7 +122,6 @@
         </div>
     </div>
 
-    <!-- Модалка подтверждения (Confirm) -->
     <div id="confirm-modal" class="modal-overlay">
         <div class="modal" style="width:350px;">
             <h2 id="confirm-title">Подтверждение</h2>
@@ -144,8 +133,66 @@
         </div>
     </div>
 
+    <!-- НОВЫЙ БЛОК: Справка (Футер-модалка) -->
+    <div id="help-footer" class="help-footer-overlay">
+        <div class="help-footer-content">
+            <div class="help-header">
+                <div class="help-brand">
+                    <img src="/static/images/logotype.svg" alt="Logo" style="height:32px;">
+                    <span>TulSU NGChat v0.1</span>
+                </div>
+                <button class="close-help-btn" onclick="toggleHelpModal()">✕</button>
+            </div>
+            <div class="help-grid">
+                <div class="help-col">
+                    <h4>О системе</h4>
+                    <p>Корпоративный мессенджер Тульского государственного университета для безопасного общения студентов и преподавателей.</p>
+                </div>
+                <div class="help-col">
+                    <h4>Горячие клавиши</h4>
+                    <ul>
+                        <li><b>Enter</b> — Отправить сообщение</li>
+                        <li><b>Shift + Enter</b> — Новая строка</li>
+                        <li><b>Esc</b> — Закрыть окно</li>
+                    </ul>
+                </div>
+                <div class="help-col">
+                    <h4>Поддержка</h4>
+                    <p>По техническим вопросам обращайтесь в отдел ИТ-сопровождения ТулГУ.</p>
+                    <p class="accent-text">it-support@tsu.tula.ru</p>
+                </div>
+            </div>
+            <div class="help-copyright">
+                © 2026 TulSU. Все права защищены. Разработано департаментом цифрового развития.
+            </div>
+        </div>
+    </div>
+
     <script src="/static/js/auth-guard.js"></script>
     <script src="/static/js/chat.js"></script>
     <script src="/static/js/broadcast.js"></script>
+    
+    <script>
+        // Скрипт для отображения имени пользователя в шапке
+        if (window.CURRENT_USER) {
+            document.getElementById("header-user-name").textContent = window.CURRENT_USER.full_name;
+        } else {
+            const wait = setInterval(() => {
+                if (window.CURRENT_USER) { 
+                    clearInterval(wait); 
+                    document.getElementById("header-user-name").textContent = window.CURRENT_USER.full_name; 
+                }
+            }, 100);
+        }
+
+        function toggleHelpModal() {
+            const modal = document.getElementById("help-footer");
+            if (modal.style.display === "flex") {
+                modal.style.display = "none";
+            } else {
+                modal.style.display = "flex";
+            }
+        }
+    </script>
 </body>
 </html>

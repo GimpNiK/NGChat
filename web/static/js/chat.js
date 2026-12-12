@@ -18,7 +18,8 @@ async function api(path, opts = {}) {
 
 let currentChatId = null;
 let currentFilter = "all";
-let currentChatType = null; // Храним тип текущего чата
+let currentChatType = null;
+let usersMap = {}; // Словарь для быстрого поиска имен по ID: { "uuid": "Иван Иванов" }
 
 // ==========================================
 // 1. СПИСОК ЧАТОВ
@@ -68,11 +69,11 @@ async function loadChats() {
 }
 
 // ==========================================
-// 2. ОТКРЫТИЕ ЧАТА
+// 2. ОТКРЫТИЕ ЧАТА И ЗАГРУЗКА ПОЛЬЗОВАТЕЛЕЙ
 // ==========================================
 async function openChat(chatId, title, type) {
     currentChatId = chatId;
-    currentChatType = type; // Сохраняем тип чата
+    currentChatType = type;
     
     const titleEl = document.getElementById("chat-title");
     if (titleEl) titleEl.textContent = title;
@@ -85,10 +86,15 @@ async function openChat(chatId, title, type) {
     const addMemberBtn = document.getElementById("add-member-btn");
     if (addMemberBtn) {
         if (type === "DM") {
-            addMemberBtn.style.display = "none"; // Скрываем для ЛС
+            addMemberBtn.style.display = "none";
         } else {
-            addMemberBtn.style.display = "flex"; // Показываем для групп
+            addMemberBtn.style.display = "flex";
         }
+    }
+
+    // Загружаем карту пользователей, если она еще пуста
+    if (Object.keys(usersMap).length === 0) {
+        await loadUsersMap();
     }
 
     await loadMessages();
@@ -100,6 +106,18 @@ async function openChat(chatId, title, type) {
             body: JSON.stringify({ chat_id: chatId, up_to_message_id: null }),
         });
     } catch (e) {}
+}
+
+// Функция загрузки всех пользователей в память
+async function loadUsersMap() {
+    try {
+        const data = await api("/api/users/?page=1&limit=100");
+        data.items.forEach(u => {
+            usersMap[u.id] = u.full_name;
+        });
+    } catch (e) {
+        console.error("Не удалось загрузить список пользователей для отображения имен", e);
+    }
 }
 
 // ==========================================
@@ -132,6 +150,7 @@ function appendMessage(m) {
     el.className = "message " + (isMine ? "out" : "in");
     el.dataset.id = m.id;
 
+    // Цвета фона и текста
     if (!isMine) {
         const colors = getRoleColor(m.author_role || "STUDENT");
         el.style.backgroundColor = colors.bg;
@@ -151,7 +170,17 @@ function appendMessage(m) {
     }
 
     const time = new Date(m.created_at).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" });
+    
+    // ПОЛУЧАЕМ ИМЯ АВТОРА ИЗ КАРТЫ
+    const authorName = usersMap[m.author_id] || "Пользователь";
+    
+    // ДОБАВЛЯЕМ ИМЯ ТОЛЬКО ДЛЯ ВХОДЯЩИХ СООБЩЕНИЙ
+    const authorNameHtml = !isMine 
+        ? `<div class="message-author" style="font-size:11px; font-weight:bold; margin-bottom:4px; opacity:0.8;">${escapeHtml(authorName)}</div>` 
+        : '';
+
     el.innerHTML = `
+        ${authorNameHtml}
         <div class="message-text">${escapeHtml(m.text)}</div>
         <div class="message-meta">
             <span class="message-time">${time}</span>
@@ -274,7 +303,6 @@ if (chatModal) {
 const addMemberModal = document.getElementById("add-member-modal");
 const membersListContainer = document.getElementById("members-list-container");
 
-// Обработчик красной кнопки "+"
 document.getElementById("add-member-btn")?.addEventListener("click", async () => {
     if (!currentChatId) return alert("Сначала выберите чат");
     
@@ -336,7 +364,6 @@ document.getElementById("add-member-btn")?.addEventListener("click", async () =>
 
 addMemberModal?.querySelectorAll("[data-close]").forEach(b => b.onclick = () => addMemberModal.style.display = "none");
 
-// Функция загрузки и отображения текущих участников
 async function loadChatMembers(chatId) {
     if (!membersListContainer) return; 
     
@@ -369,7 +396,6 @@ async function loadChatMembers(chatId) {
     }
 }
 
-// Глобальная функция удаления участника
 window.removeMember = async function(chatId, userId) {
     if (!confirm("Вы уверены, что хотите удалить этого участника из чата?")) return;
     
@@ -427,8 +453,6 @@ if (searchInput) {
             searchDropdown.classList.remove("hidden");
             return;
         }
-        
-        // Секция Пользователи (всегда показываем)
         if (data.users.length > 0) {
             const usersHeader = document.createElement("div");
             usersHeader.className = "search-section-header";
@@ -442,10 +466,7 @@ if (searchInput) {
                 searchDropdown.appendChild(item);
             });
         }
-
-        // Секция Чаты (ПОКАЗЫВАЕМ ТОЛЬКО CLASS И CUSTOM, СКРЫВАЕМ DM)
         const nonDmChats = data.chats.filter(c => c.type !== "DM");
-        
         if (nonDmChats.length > 0) {
             const chatsHeader = document.createElement("div");
             chatsHeader.className = "search-section-header";
@@ -463,12 +484,8 @@ if (searchInput) {
                 searchDropdown.appendChild(item);
             });
         }
-
         if (data.users.length > 0 || nonDmChats.length > 0) {
             searchDropdown.classList.remove("hidden");
-        } else {
-             searchDropdown.innerHTML = `<div class="search-empty">Ничего не найдено</div>`;
-             searchDropdown.classList.remove("hidden");
         }
     }
 

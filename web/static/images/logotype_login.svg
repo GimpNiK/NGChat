@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 270" width="220" height="270">
+  <defs>
+    <linearGradient id="iconGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#A12B29"/>
+      <stop offset="100%" stop-color="#892422"/>
+    </linearGradient>
+    <filter id="iconShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#892422" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+
+  <!-- Иконка (110x110, по центру сверху) -->
+  <rect x="55" y="10" width="110" height="110" rx="26" ry="26"
+        fill="url(#iconGrad)" filter="url(#iconShadow)"/>
+  <rect x="55" y="10" width="110" height="55" rx="26" ry="26"
+        fill="#FFFFFF" opacity="0.06"/>
+
+  <!-- Пузырь чата -->
+  <path d="M77 38 H143 Q150 38 150 45 V75 Q150 82 143 82 H112 L100 92 L102 82 H77 Q70 82 70 75 V45 Q70 38 77 38 Z"
+        fill="#F4EFEF"/>
+  <text x="110" y="72"
+        font-family="Arial, Helvetica, sans-serif"
+        font-size="28" font-weight="700"
+        fill="#892422" text-anchor="middle">NG</text>
+
+  <!-- Текст TulSU (мелкий, серый) -->
+  <text x="110" y="160"
+        font-family="Arial, Helvetica, sans-serif"
+        font-size="18" font-weight="600"
+        fill="#8A7575" letter-spacing="2" text-anchor="middle">TulSU</text>
+
+  <!-- Текст NGChat (крупный, акцентный) -->
+  <text x="110" y="210"
+        font-family="Arial, Helvetica, sans-serif"
+        font-size="44" font-weight="700"
+        fill="#892422" letter-spacing="1" text-anchor="middle">NGChat</text>
+
+  <!-- Тонкая разделительная линия -->
+  <line x1="70" y1="135" x2="150" y2="135"
+        stroke="#D4C9C9" stroke-width="1" opacity="0.6"/>
+</svg>
