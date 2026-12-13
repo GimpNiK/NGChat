@@ -19,10 +19,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    from models import create_db, run_ws_server
-    from generate_data import create_test_users
+    from storage import create_db_orm,recreate_db_orm, run_ws_server
+    from core.generate_data import create_test_users
 
-    await create_db()
+    await recreate_db_orm()
     await create_test_users()
     ws_server = await run_ws_server()
 
@@ -33,8 +33,7 @@ async def lifespan(app: FastAPI):
         await ws_server
     except asyncio.CancelledError:
         pass
-    from models import _engine
-    await _engine.dispose()
+
 
 
 app = FastAPI(title="TulSU NGChat — API", lifespan=lifespan)

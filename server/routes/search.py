@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, Query
 from schemas.actor import Actor
-from deps import get_current_actor
+from core.deps import get_current_actor
 from services.search import search_service
 
 router = APIRouter()

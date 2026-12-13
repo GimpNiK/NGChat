@@ -1,9 +1,9 @@
 import uuid
 from fastapi import APIRouter, Depends, Query
-from models import UserRole
+from storage import UserRole
 from schemas.actor import Actor
 from schemas.chat import ChatCreate, ChatUpdate, AddMemberIn
-from deps import get_current_actor, require_roles
+from core.deps import get_current_actor, require_roles
 from services.chats import ChatService
 
 

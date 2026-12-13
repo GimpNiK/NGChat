@@ -1,17 +1,16 @@
 import uuid
 from sqlalchemy import select, or_
-from models import User, Chat, ChatMember, UserRole
+from storage import User, Chat, ChatMember, UserRole
 from schemas.actor import Actor
 from services.errors import ValidationError
-
+from storage import get_db_orm
 class SearchService:
     async def search(self, actor: Actor, query: str) -> dict:
         if not query or len(query.strip()) < 2:
             return {"users": [], "chats": []}
         
         q = f"%{query.strip()}%"
-        from models import get_db
-        async with get_db() as s:
+        async with get_db_orm() as s:
             # 1. Ищем пользователей по ФИО
             users_stmt = (
                 select(User)

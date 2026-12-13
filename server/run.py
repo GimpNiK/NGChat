@@ -28,7 +28,7 @@ def main() -> None:
     print(f"🚀 Запуск TulSU NGChat на http://{args.host}:{args.port} (reload={args.reload}, workers={args.workers})")
 
     uvicorn.run(
-        "init_Fast_API:app",
+        "core.init_Fast_API:app",
         host=args.host,
         port=args.port,
         reload=args.reload,

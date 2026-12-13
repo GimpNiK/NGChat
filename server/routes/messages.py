@@ -2,7 +2,7 @@ import uuid
 from fastapi import APIRouter, Depends, Query
 from schemas.actor import Actor
 from schemas.message import MessageCreate, ReplyCreate, MarkReadIn
-from deps import get_current_actor
+from core.deps import get_current_actor
 from services.messages import MessageService
 
 router = APIRouter()

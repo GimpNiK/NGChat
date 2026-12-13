@@ -1,14 +1,12 @@
 import uuid
 from datetime import datetime, timezone
 from sqlalchemy import select, func
-from models import Chat, ChatMember, ChatType, ChatMemberRole, UserRole, User, Message, MessageRecipient, RecipientStatus
+from storage import Chat, ChatMember, ChatType, ChatMemberRole, UserRole, User, Message, MessageRecipient, RecipientStatus
 from schemas.actor import Actor
 from services.errors import NotFoundError, ForbiddenError, ValidationError, ConflictError
 from services.events import EventPublisher
-
+from storage import get_db_orm
 class ChatServiceTp:
-    events = EventPublisher
-
     async def _assert_member(self, s, chat_id: uuid.UUID, user_id: uuid.UUID) -> ChatMember:
         member = await s.scalar(
             select(ChatMember).where(
@@ -23,8 +21,7 @@ class ChatServiceTp:
 
     # Внутри класса ChatServiceTp, метод create_chat:
     async def create_chat(self, actor: Actor, chat_type: str, title: str | None, group_name: str | None, member_ids: list[str]) -> Chat:
-        from models import get_db
-        async with get_db() as s:
+        async with get_db_orm() as s:
             c_type = ChatType(chat_type)
             uids = [uuid.UUID(str(uid)) for uid in member_ids]
             
@@ -87,13 +84,12 @@ class ChatServiceTp:
                 s.add(ChatMember(chat_id=chat.id, user_id=uid, role=ChatMemberRole.MEMBER))
             
             await s.flush()
-            self.events.chat_updated(chat.id, "created")
+            EventPublisher.chat_updated(chat.id, "created")
             return chat
     
 
     async def update_chat(self, chat_id: uuid.UUID, data: dict) -> Chat:
-        from models import get_db
-        async with get_db() as s:
+        async with get_db_orm() as s:
             chat = await s.get(Chat, chat_id)
             if not chat:
                 raise NotFoundError("chat not found")
@@ -104,12 +100,11 @@ class ChatServiceTp:
             
             chat.updated_at = datetime.now(timezone.utc)
             await s.flush()
-            self.events.chat_updated(chat.id, "updated")
+            EventPublisher.chat_updated(chat.id, "updated")
             return chat
 
     async def get_chats(self, actor: Actor, page: int, limit: int) -> tuple[list[dict], int]:
-        from models import get_db
-        async with get_db() as s:
+        async with get_db_orm() as s:
             limit = min(max(limit, 1), 100)
             stmt = (
                 select(Chat)
@@ -165,8 +160,7 @@ class ChatServiceTp:
         }
 
     async def get_chat_by_id(self, actor: Actor, chat_id: uuid.UUID) -> dict:
-        from models import get_db
-        async with get_db() as s:
+        async with get_db_orm() as s:
             chat = await s.get(Chat, chat_id)
             if not chat:
                 raise NotFoundError("chat not found")
@@ -177,16 +171,14 @@ class ChatServiceTp:
             return await self._chat_card(s, chat, actor)
 
     async def get_chat_members(self, chat_id: uuid.UUID) -> list[dict]:
-        from models import get_db
-        async with get_db() as s:
+        async with get_db_orm() as s:
             rows = (await s.scalars(
                 select(ChatMember).where(ChatMember.chat_id == chat_id, ChatMember.left_at.is_(None))
             )).all()
             return [{"user_id": str(m.user_id), "role": m.role.value, "joined_at": m.joined_at.isoformat()} for m in rows]
 
     async def add_chat_member(self, chat_id: uuid.UUID, user_id: uuid.UUID, role: str = "MEMBER") -> ChatMember:
-        from models import get_db
-        async with get_db() as s:
+        async with get_db_orm() as s:
             chat = await s.get(Chat, chat_id)
             if not chat:
                 raise NotFoundError("chat not found")
@@ -202,26 +194,24 @@ class ChatServiceTp:
                 existing.left_at = None
                 existing.role = ChatMemberRole(role)
                 await s.flush()
-                self.events.chat_members_changed(chat_id, user_id, "added")
+                EventPublisher.chat_members_changed(chat_id, user_id, "added")
                 return existing
 
             member = ChatMember(chat_id=chat_id, user_id=user_id, role=ChatMemberRole(role))
             s.add(member)
             await s.flush()
-            self.events.chat_members_changed(chat_id, user_id, "added")
+            EventPublisher.chat_members_changed(chat_id, user_id, "added")
             return member
 
     async def leave_chat(self, actor: Actor, chat_id: uuid.UUID) -> None:
-        from models import get_db
-        async with get_db() as s:
+        async with get_db_orm() as s:
             member = await self._assert_member(s, chat_id, actor.user_id)
             member.left_at = datetime.now(timezone.utc)
             await s.flush()
-            self.events.chat_members_changed(chat_id, actor.user_id, "left")
+            EventPublisher.chat_members_changed(chat_id, actor.user_id, "left")
 
     async def remove_chat_member(self, chat_id: uuid.UUID, user_id: uuid.UUID) -> None:
-        from models import get_db
-        async with get_db() as s:
+        async with get_db_orm() as s:
             member = await s.scalar(
                 select(ChatMember).where(
                     ChatMember.chat_id == chat_id,
@@ -234,16 +224,15 @@ class ChatServiceTp:
             
             member.left_at = datetime.now(timezone.utc)
             await s.flush()
-            self.events.chat_members_changed(chat_id, user_id, "removed")
+            EventPublisher.chat_members_changed(chat_id, user_id, "removed")
 
     async def delete_chat(self, chat_id: uuid.UUID) -> None:
-        from models import get_db
-        async with get_db() as s:
+        async with get_db_orm() as s:
             chat = await s.get(Chat, chat_id)
             if not chat:
                 raise NotFoundError("chat not found")
             await s.delete(chat)
             await s.flush()
-            self.events.chat_deleted(chat_id)
+            EventPublisher.chat_deleted(chat_id)
 
 ChatService = ChatServiceTp()

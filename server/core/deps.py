@@ -8,9 +8,9 @@ from typing import Callable
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from models import UserRole
+from storage import UserRole
 from schemas.actor import Actor
-from security import PasswordHasher, decode_token
+from core.security import PasswordHasher, decode_token
 from services.errors import ForbiddenError
 
 

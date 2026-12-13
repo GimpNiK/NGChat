@@ -4,11 +4,9 @@ import uuid
 
 import redis.asyncio as aioredis
 from fastapi import WebSocket
-
+from config import settings
 
 class WS_Connect:
-    SOCKET_TTL = 120
-
     def __init__(self, redis_client: aioredis.Redis):
         self.db = redis_client
         self.sockets: dict[str, WebSocket] = {}   # socket_id -> WebSocket
@@ -35,9 +33,9 @@ class WS_Connect:
         uid = str(user_id)
         self.sockets[socket_id] = socket
         pipe = self.db.pipeline()
-        pipe.setex(f"ws:socket:{socket_id}", self.SOCKET_TTL, uid)
+        pipe.setex(f"ws:socket:{socket_id}", settings.WS_SOCKET_TTL_SEC, uid)
         pipe.sadd(f"ws:user:{uid}", socket_id)
-        pipe.expire(f"ws:user:{uid}", self.SOCKET_TTL)
+        pipe.expire(f"ws:user:{uid}", settings.WS_SOCKET_TTL_SEC)
         await pipe.execute()
         return socket_id
 

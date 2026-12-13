@@ -7,12 +7,10 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, select
 
-from models import (
-    RefreshToken, User, UserRole,
-    redis, get_db,
-)
+from storage.db_orm import RefreshToken, User, UserRole
+from storage import get_db_orm,redis
 from schemas.actor import Actor
-from security import (
+from core.security import (
     hasher, create_access_token, create_refresh_token,
     decode_token, hash_refresh_token,
 )
@@ -20,7 +18,7 @@ from services.errors import (
     ForbiddenError, NotFoundError, ValidationError,
 )
 from config import settings
-import mailer
+import core.mailer as mailer
 
 
 class AuthService:
@@ -31,7 +29,7 @@ class AuthService:
 
     async def request_login_code(self, email: str) -> None:
         email = email.lower().strip()
-        async with get_db() as s:
+        async with get_db_orm() as s:
             user = await s.scalar(
                 select(User).where(User.email == email, User.is_active == True)
             )
@@ -52,7 +50,7 @@ class AuthService:
     async def verify_code(self, email: str, code: str) -> dict:
     
         email = email.lower().strip()
-        async with get_db() as s:
+        async with get_db_orm() as s:
             user = await s.scalar(
                 select(User).where(User.email == email, User.is_active == True)
             )
@@ -78,7 +76,7 @@ class AuthService:
 
     async def refresh(self, refresh_raw: str, device_id: uuid.UUID) -> dict:
         token_hash = hash_refresh_token(refresh_raw)
-        async with get_db() as s:
+        async with get_db_orm() as s:
             row = await s.scalar(
                 select(RefreshToken).where(
                     RefreshToken.device_id == device_id,
@@ -97,7 +95,7 @@ class AuthService:
             return await self._issue_tokens(s, user, device_id)
 
     async def logout(self, device_id: uuid.UUID) -> None:
-        async with get_db() as s:
+        async with get_db_orm() as s:
             await s.execute(
                 delete(RefreshToken).where(RefreshToken.device_id == device_id)
             )

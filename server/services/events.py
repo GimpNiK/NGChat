@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from models import BroadcastStatus
+from storage import BroadcastStatus
 
 class EventPublisherTp:
     def user_updated(self, user_id, action, fields): ...

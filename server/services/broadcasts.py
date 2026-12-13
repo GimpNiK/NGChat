@@ -1,18 +1,17 @@
 import uuid
 from datetime import datetime, timezone
 from sqlalchemy import select, func
-from models import (
+
+from storage.db_orm import (
     Broadcast, BroadcastGroup, BroadcastGroupTarget, BroadcastRecipient,
     BroadcastStatus, BroadcastTargetType, RecipientStatus, UserRole, Chat, User, ChatMember,
-    get_db
 )
+from storage import get_db_orm
 from schemas.actor import Actor
 from services.errors import NotFoundError, ForbiddenError, ValidationError, ConflictError
 from services.events import EventPublisher
 
 class BroadcastServiceTp:
-    def __init__(self, events: EventPublisher):
-        self.events = events
 
     async def _require_sender(self, actor: Actor):
         if actor.role not in (UserRole.TEACHER, UserRole.SUPER_TEACHER, UserRole.MODERATOR):
@@ -23,7 +22,7 @@ class BroadcastServiceTp:
         if not title.strip():
             raise ValidationError("title required")
         
-        async with get_db() as s:
+        async with get_db_orm() as s:
             group = BroadcastGroup(owner_id=actor.user_id, title=title)
             s.add(group)
             await s.flush() # Получаем ID группы
@@ -57,7 +56,7 @@ class BroadcastServiceTp:
             return group
 
     async def get_broadcast_groups(self, actor: Actor, page: int, limit: int):
-        async with get_db() as s:
+        async with get_db_orm() as s:
             limit = min(max(limit, 1), 100)
             stmt = select(BroadcastGroup).where(BroadcastGroup.owner_id == actor.user_id).order_by(BroadcastGroup.created_at.desc())
             
@@ -83,7 +82,7 @@ class BroadcastServiceTp:
             return result, total or 0
 
     async def delete_broadcast_group(self, actor: Actor, group_id: uuid.UUID) -> None:
-        async with get_db() as s:
+        async with get_db_orm() as s:
             group = await s.get(BroadcastGroup, group_id)
             if not group:
                 raise NotFoundError("broadcast group not found")
@@ -98,7 +97,7 @@ class BroadcastServiceTp:
         if not text.strip():
             raise ValidationError("empty broadcast")
         
-        async with get_db() as s:
+        async with get_db_orm() as s:
             b = Broadcast(sender_id=actor.user_id, text=text, status=BroadcastStatus.PENDING)
             
             if target["type"] == "BROADCAST_GROUP":
@@ -167,7 +166,7 @@ class BroadcastServiceTp:
 
     async def _get_or_create_dm(self, s, user_a: uuid.UUID, user_b: uuid.UUID) -> uuid.UUID | None:
         # Упрощенный поиск существующего ЛС
-        from models import ChatType
+        from storage import ChatType
         # Здесь должна быть логика поиска чата, где есть оба пользователя
         # Для MVP просто вернем None, если не реализовано, или используем ChatService
         from services.chats import ChatService
@@ -183,4 +182,4 @@ class BroadcastServiceTp:
         except:
             return None
 
-BroadcastService = BroadcastServiceTp(events=EventPublisher)
+BroadcastService = BroadcastServiceTp()

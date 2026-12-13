@@ -5,8 +5,8 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
-    BigInteger, Boolean, DateTime, Enum, ForeignKey, Index, String, Text,
-    UniqueConstraint, func, true,
+    Boolean, DateTime, Enum, ForeignKey, Index, String, Text,
+    UniqueConstraint, func, 
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import (

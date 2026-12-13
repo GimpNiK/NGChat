@@ -1,6 +1,6 @@
 import uuid
 from dataclasses import dataclass
-from models import UserRole
+from storage import UserRole
 
 @dataclass(frozen=True)
 class Actor:
