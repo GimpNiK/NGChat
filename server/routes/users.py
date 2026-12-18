@@ -1,62 +1,69 @@
+# routes/users.py
 import uuid
+
 from fastapi import APIRouter, Depends, Query
+
 from storage import UserRole
 from schemas.actor import Actor
-from schemas.user import UserCreate
+from schemas.user import UserCreate, UserUpdate,UserOut,UsersListResponse
 from core.deps import get_current_actor, require_roles
 from services.users import UserService
-
 
 router = APIRouter()
 
 
-
-
-@router.get("/me")
+@router.get("/me", response_model=UserOut)
 async def get_me(actor: Actor = Depends(get_current_actor)):
     return await UserService.get_me(actor)
 
 
-@router.post("/")
+@router.post("/", response_model=UserOut)
 @require_roles(UserRole.MODERATOR)
-async def create_user(data: UserCreate, actor: Actor = Depends(get_current_actor)):
-    user = await UserService.create_user(data)
-    return {"id": str(user.id), "role": user.role.value, "full_name": user.full_name}
+async def create_user(
+    data: UserCreate,
+    actor: Actor = Depends(get_current_actor),
+):
+    return await UserService.create_user(data)
 
 
-@router.get("/")
+@router.get("/", response_model=UsersListResponse)
 async def get_users(
-    role: str | None = None, q: str | None = None,
-    page: int = Query(1, ge=1), limit: int = Query(20, ge=1, le=100),
+    role: str | None = None,
+    q: str | None = None,
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
     actor: Actor = Depends(get_current_actor),
 ):
     filters = {}
-    if role: filters["role"] = role
-    if q:    filters["q"] = q
-    items, total = await UserService.get_users(filters, page, limit)
-    return {"items": items, "total": total}
+    if role:
+        filters["role"] = role
+    if q:
+        filters["q"] = q
+    return await UserService.get_users(filters, page, limit)
 
 
-@router.get("/{user_id}")
-async def get_user_by_id(user_id: uuid.UUID, actor: Actor = Depends(get_current_actor)):
+@router.get("/{user_id}", response_model=UserOut)
+async def get_user_by_id(
+    user_id: uuid.UUID,
+    actor: Actor = Depends(get_current_actor),
+):
     return await UserService.get_user_by_id(user_id)
 
 
-@router.patch("/{user_id}")
+@router.patch("/{user_id}", response_model=UserOut)
 @require_roles(UserRole.MODERATOR)
-async def update_user(user_id: uuid.UUID, data: dict, actor: Actor = Depends(get_current_actor)):
-    user = await UserService.update_user(user_id, data)
-    return {"id": str(user.id)}
+async def update_user(
+    user_id: uuid.UUID,
+    data: UserUpdate,
+    actor: Actor = Depends(get_current_actor),
+):
+    return await UserService.update_user(user_id, data.model_dump(exclude_unset=True))
 
 
-@router.delete("/{user_id}")
+@router.delete("/{user_id}", status_code=204)
 @require_roles(UserRole.MODERATOR)
-async def delete_user(user_id: uuid.UUID, actor: Actor = Depends(get_current_actor)):
+async def delete_user(
+    user_id: uuid.UUID,
+    actor: Actor = Depends(get_current_actor),
+):
     await UserService.delete_user(user_id)
-    return {"status": "deleted"}
-
-
-@router.post("/{user_id}/credentials")
-@require_roles(UserRole.MODERATOR)
-async def issue_creds(user_id: uuid.UUID, ttl: int = 24, actor: Actor = Depends(get_current_actor)):
-    return await UserService.issue_one_time_credentials(user_id, ttl)

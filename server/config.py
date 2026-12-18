@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     MESSAGE_DELETE_WINDOW: timedelta = timedelta(days=3)
     WS_SOCKET_TTL_SEC: int = 120
 
+    CLEANUP_INTERVAL_LOCAL_SOCKETS_SEC:int = 60*60
+
     model_config = SettingsConfigDict(
         env_file=".env", 
         env_file_encoding="utf-8",

@@ -1,1 +1,1 @@
-from .ws import WS_Connect
+from .ws_connect import WS_Connect

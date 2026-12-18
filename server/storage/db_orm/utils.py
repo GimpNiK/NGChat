@@ -57,3 +57,6 @@ async def recreate_db_orm() -> None:
         await conn.run_sync(Base.metadata.create_all)
     
     print(f"✅ Пересоздано таблиц: {list(Base.metadata.tables.keys())}")
+
+async def close_db_orm():
+    return await _engine.dispose()

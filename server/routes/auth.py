@@ -1,50 +1,34 @@
-# server/routes/auth.py
+# routes/auth.py
 import uuid
 
 from fastapi import APIRouter
-from pydantic import BaseModel
 
+from schemas.auth import TokenResponse,VerifyCodeIn,StatusOut,RequestCodeIn,RefreshIn,LogoutIn
 from services.auth import AuthService
 
 router = APIRouter()
-_svc = AuthService()   # без состояния, ок как модульный синглтон
+_svc = AuthService()
 
 
-class RequestCodeIn(BaseModel):
-    email: str
 
 
-class VerifyCodeIn(BaseModel):
-    email: str
-    code: str
-
-
-class RefreshIn(BaseModel):
-    refresh_token: str
-    device_id: str
-
-
-class LogoutIn(BaseModel):
-    device_id: str
-
-
-@router.post("/login")
+@router.post("/login", response_model=StatusOut)
 async def request_code(payload: RequestCodeIn):
     await _svc.request_login_code(payload.email)
-    return {"status": "code_sent"}
+    return StatusOut(status="code_sent")
 
 
-@router.post("/verify")
+@router.post("/verify", response_model=TokenResponse)
 async def verify_code(payload: VerifyCodeIn):
     return await _svc.verify_code(payload.email, payload.code)
 
 
-@router.post("/refresh")
+@router.post("/refresh", response_model=TokenResponse)
 async def refresh(payload: RefreshIn):
-    return await _svc.refresh(payload.refresh_token, uuid.UUID(payload.device_id))
+    return await _svc.refresh(payload.refresh_token, payload.device_id)
 
 
-@router.post("/logout")
+@router.post("/logout", response_model=StatusOut)
 async def logout(payload: LogoutIn):
-    await _svc.logout(uuid.UUID(payload.device_id))
-    return {"status": "logged_out"}
+    await _svc.logout(payload.device_id)
+    return StatusOut(status="logged_out")

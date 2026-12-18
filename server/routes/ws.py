@@ -1,3 +1,14 @@
+# routes/ws.py
+import uuid
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+from core.security import decode_token
+from storage import WS
+from storage.db_ram.ws_users import UserWS
+
+router = APIRouter()
+
 
 @router.websocket("/ws")
 async def ws_endpoint(ws: WebSocket, token: str):
@@ -11,17 +22,16 @@ async def ws_endpoint(ws: WebSocket, token: str):
 
     # 2. Регистрация
     await ws.accept()
-    socket_id = await _ws.create(user_id, ws)
+    socket_id = await WS.connect(user_id, ws)
 
     # 3. Цикл: ping/pong
     try:
         while True:
             data = await ws.receive_text()
             if data == "ping":
-                await _ws.db.expire(f"ws:socket:{socket_id}", _ws.SOCKET_TTL)
-                await _ws.db.expire(f"ws:user:{user_id}", _ws.SOCKET_TTL)
+                await UserWS.refresh_socket_ttl(str(user_id), socket_id)
                 await ws.send_text("pong")
     except WebSocketDisconnect:
         pass
     finally:
-        await _ws.disconnectBySocket(socket_id)
+        await WS.disconnectBySocket(socket_id)

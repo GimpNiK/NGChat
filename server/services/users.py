@@ -1,11 +1,15 @@
+# services/users.py
+from __future__ import annotations
+
 import uuid
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
+
 from sqlalchemy import select, func
 
 from storage import get_db_orm
-from storage.db_orm import User,  UserRole
+from storage.db_orm import User, UserRole
 from schemas.actor import Actor
-from schemas.user import UserCreate, ROLE_UPDATE_MAP
+from schemas.user import UserCreate, ROLE_UPDATE_MAP,UsersListResponse, UserOut
 from services.errors import NotFoundError, ValidationError
 from services.events import EventPublisher
 
@@ -35,7 +39,7 @@ class UserServiceTp:
             )
             s.add(user)
             await s.flush()
-            self.events.user_updated(user.id, "created", list(data.model_dump().keys()))
+            await self.events.user_updated(user.id)
             return user
 
     async def update_user(self, user_id: uuid.UUID, data: dict) -> User:
@@ -51,7 +55,7 @@ class UserServiceTp:
                 setattr(user, key, value)
             user.updated_at = datetime.now(timezone.utc)
             await s.flush()
-            self.events.user_updated(user.id, "updated", list(validated.model_dump(exclude_unset=True).keys()))
+            await self.events.user_updated(user.id)
             return user
 
     async def delete_user(self, user_id: uuid.UUID) -> None:
@@ -61,9 +65,9 @@ class UserServiceTp:
                 raise NotFoundError("user not found")
             user.is_active = False
             await s.flush()
-            self.events.user_updated(user.id, "deleted", ["is_active"])
+            await self.events.user_updated(user.id)
 
-    async def get_users(self, filters: dict, page: int, limit: int):
+    async def get_users(self, filters: dict, page: int, limit: int) -> UsersListResponse:
         async with get_db_orm() as s:
             limit = min(max(limit, 1), 100)
             stmt = select(User).where(User.is_active == True)
@@ -77,7 +81,11 @@ class UserServiceTp:
             rows = (await s.scalars(
                 stmt.order_by(User.full_name).offset((page - 1) * limit).limit(limit)
             )).all()
-            return [self._to_schema(u).model_dump() for u in rows], total
+            return UsersListResponse(
+                items=[self._to_schema(u) for u in rows],
+                total=total or 0,
+                page=page,
+                limit=limit,)
 
     async def get_user_by_id(self, user_id: uuid.UUID) -> dict:
         async with get_db_orm() as s:
@@ -85,27 +93,6 @@ class UserServiceTp:
             if not user or not user.is_active:
                 raise NotFoundError("user not found")
             return self._to_schema(user).model_dump()
-
-    # async def issue_one_time_credentials(self, user_id: uuid.UUID, ttl: int | None) -> dict:
-    #     async with get_db_orm() as s:
-    #         user = await s.get(User, user_id)
-    #         if not user:
-    #             raise NotFoundError("user not found")
-    #         login = f"u{user.id.hex[:12]}"
-    #         password = f"temp_{uuid.uuid4().hex[:8]}"
-    #         expires = datetime.now(timezone.utc) + timedelta(hours=ttl or 24)
-    #         cred = Credential(
-    #             user_id=user.id,
-    #             login=login,
-    #             password_hash=hasher.hash(password),
-    #             is_one_time=True,
-    #             must_change_password=True,
-    #             expires_at=expires,
-    #         )
-    #         s.add(cred)
-    #         await s.flush()
-    #         self.events.credentials_issued(user.id, expires)
-    #         return {"login": login, "password": password, "expires_at": expires}
 
     def _to_schema(self, user: User):
         from schemas.user import (
@@ -119,5 +106,6 @@ class UserServiceTp:
         }
         cls = mapping.get(user.role, UserOut)
         return cls.model_validate(user)
+
 
 UserService = UserServiceTp()

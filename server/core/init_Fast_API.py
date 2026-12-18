@@ -19,16 +19,18 @@ from fastapi.middleware.cors import CORSMiddleware
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    from storage import create_db_orm,recreate_db_orm, run_ws_server
+    from storage import create_db_orm,recreate_db_orm, run_ws_server,close_db_orm
     from core.generate_data import create_test_users
 
     await recreate_db_orm()
     await create_test_users()
-    ws_server = await run_ws_server()
+    ws_server,ws_server_clenup_local_sockets = await run_ws_server()
 
     yield
 
+    await close_db_orm()
     ws_server.cancel()
+    ws_server_clenup_local_sockets.cancel()
     try:
         await ws_server
     except asyncio.CancelledError:

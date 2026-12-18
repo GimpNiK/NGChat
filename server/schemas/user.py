@@ -3,13 +3,16 @@ from typing import Literal, Union, Annotated
 from pydantic import BaseModel, Field, ConfigDict
 from datetime import datetime
 # ---------- Базовые ----------
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     role: str
     full_name: str
     last_seen_at: datetime | None = None
-
+    is_active: bool = True
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 class StudentOut(UserOut):
     role: Literal["STUDENT"] = "STUDENT"
     group_name: str | None = None
@@ -89,6 +92,27 @@ class ModeratorUpdate(BaseModel):
     full_name: str | None = None
     phone: str | None = None
     email: str | None = None
+
+# schemas/user.py (добавить в конец)
+
+class UsersListResponse(BaseModel):
+    items: list[UserOut]
+    total: int
+    page: int
+    limit: int
+
+
+# Для PATCH /users/{id} — принимаем dict и валидируем в сервисе через ROLE_UPDATE_MAP,
+# но если хочется Pydantic на входе — можно так (без дискриминатора, т.к. role не в теле):
+class UserUpdate(BaseModel):
+    full_name: str | None = None
+    group_name: str | None = None
+    grade_book: str | None = None
+    position: str | None = None
+    email: str | None = None
+    phone: str | None = None
+
+
 
 ROLE_UPDATE_MAP = {
     "STUDENT":       StudentUpdate,
