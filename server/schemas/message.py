@@ -37,7 +37,10 @@ class MessageAttachmentOut(BaseModel):
     height: Optional[int] = None
     created_at: datetime
 
-
+class RecipientStatusOut(BaseModel):
+    user_id: uuid.UUID
+    status: str
+    
 class MessageOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -54,16 +57,13 @@ class MessageOut(BaseModel):
     edited_at: Optional[datetime] = None
     deleted_at: Optional[datetime] = None
     attachments: list[MessageAttachmentOut] = Field(default_factory=list)
+    recipients: list["RecipientStatusOut"] = Field(default_factory=list)   # ← новое
 
 
 class MessagesResponse(BaseModel):
     items: list[MessageOut]
     has_more: bool
 
-
-class RecipientStatusOut(BaseModel):
-    user_id: uuid.UUID
-    status: str
 
 
 class MessageStatusResponse(BaseModel):
@@ -74,3 +74,7 @@ class MessageStatusResponse(BaseModel):
 
 class MarkReadResponse(BaseModel):
     marked: int
+
+class MessageEditIn(BaseModel):
+    text: str = Field(min_length=1)
+

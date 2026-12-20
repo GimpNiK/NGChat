@@ -60,14 +60,15 @@ async def domain_error_handler(request: Request, exc: DomainError):
     code = next((c for cls, c in _STATUS.items() if isinstance(exc, cls)), 500)
     return JSONResponse(status_code=code, content={"detail": str(exc) or exc.__class__.__name__})
 
-from routes import auth, users, chats, messages, broadcasts, search#, ws
+from routes import auth, users, chats, messages, search, broadcasts, ws
 
 app.include_router(auth.router,        prefix="/api/auth",       tags=["auth"])
 app.include_router(users.router,       prefix="/api/users",      tags=["users"])
 app.include_router(chats.router,       prefix="/api/chats",      tags=["chats"])
 app.include_router(messages.router,    prefix="/api/messages",   tags=["messages"])
-app.include_router(broadcasts.router,  prefix="/api/broadcasts", tags=["broadcasts"])
 app.include_router(search.router,      prefix="/api/search",     tags=["search"])
+app.include_router(broadcasts.router,  prefix="/api/broadcasts", tags=["broadcasts"])
+app.include_router(ws.router)
 #app.include_router(ws.router,          tags=["ws"])
 # app.add_middleware(
 #     CORSMiddleware,

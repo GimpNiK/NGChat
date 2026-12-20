@@ -68,12 +68,12 @@ class MessageServiceTp:
         return seq
 
     async def _to_message_out(self, s, msg: Message) -> MessageOut:
-        """Собирает MessageOut внутри живой сессии (author + attachments)."""
         author = await s.get(User, msg.author_id)
         attachments = (await s.scalars(
-            select(MessageAttachment).where(
-                MessageAttachment.message_id == msg.id
-            )
+            select(MessageAttachment).where(MessageAttachment.message_id == msg.id)
+        )).all()
+        recipients = (await s.scalars(
+            select(MessageRecipient).where(MessageRecipient.message_id == msg.id)
         )).all()
 
         return MessageOut(
@@ -89,8 +89,10 @@ class MessageServiceTp:
             created_at=msg.created_at,
             edited_at=msg.edited_at,
             deleted_at=msg.deleted_at,
-            attachments=[
-                MessageAttachmentOut.model_validate(a) for a in attachments
+            attachments=[MessageAttachmentOut.model_validate(a) for a in attachments],
+            recipients=[
+                RecipientStatusOut(user_id=r.user_id, status=r.status.value)
+                for r in recipients
             ],
         )
 
@@ -204,10 +206,7 @@ class MessageServiceTp:
 
     # ---------- чтение ----------
 
-    async def get_messages(
-        self, actor: Actor, chat_id: uuid.UUID,
-        before_id: uuid.UUID | None, limit: int,
-    ) -> MessagesResponse:
+    async def get_messages(self, actor, chat_id, before_id, limit):
         async with get_db_orm() as s:
             await self._assert_member(s, chat_id, actor.user_id)
             limit = min(max(limit, 1), 100)
@@ -218,7 +217,6 @@ class MessageServiceTp:
                 .options(joinedload(Message.author))
                 .options(selectinload(Message.attachments))
             )
-
             if before_id:
                 anchor = await s.get(Message, before_id)
                 if not anchor or anchor.chat_id != chat_id:
@@ -227,9 +225,20 @@ class MessageServiceTp:
 
             stmt = stmt.order_by(Message.created_at.desc()).limit(limit + 1)
             rows = (await s.scalars(stmt)).all()
-
             has_more = len(rows) > limit
             msgs = list(reversed(rows[:limit]))
+
+            # Батч recipients
+            msg_ids = [m.id for m in msgs]
+            rec_map: dict[uuid.UUID, list[RecipientStatusOut]] = {}
+            if msg_ids:
+                rec_rows = (await s.scalars(
+                    select(MessageRecipient).where(MessageRecipient.message_id.in_(msg_ids))
+                )).all()
+                for r in rec_rows:
+                    rec_map.setdefault(r.message_id, []).append(
+                        RecipientStatusOut(user_id=r.user_id, status=r.status.value)
+                    )
 
             items = [
                 MessageOut(
@@ -245,10 +254,8 @@ class MessageServiceTp:
                     created_at=m.created_at,
                     edited_at=m.edited_at,
                     deleted_at=m.deleted_at,
-                    attachments=[
-                        MessageAttachmentOut.model_validate(a)
-                        for a in m.attachments
-                    ],
+                    attachments=[MessageAttachmentOut.model_validate(a) for a in m.attachments],
+                    recipients=rec_map.get(m.id, []),
                 )
                 for m in msgs
             ]
@@ -314,6 +321,24 @@ class MessageServiceTp:
 
             await s.flush()
             return MarkReadResponse(marked=len(rows))
+    async def edit_message(
+        self, actor: Actor, message_id: uuid.UUID, text: str,
+    ) -> MessageOut:
+        async with get_db_orm() as s:
+            msg = await s.get(Message, message_id)
+            if not msg or msg.is_deleted:
+                raise NotFoundError("message not found")
+            if actor.role.value != "SYSTEM" and msg.author_id != actor.user_id:
+                raise ForbiddenError("only author can edit")
+            if not text or not text.strip():
+                raise ValidationError("empty message")
 
+            msg.text = text
+            msg.edited_at = datetime.now(timezone.utc)
+            await s.flush()
+            await EventPublisher.message_edited(
+                msg.chat_id, msg.id, text=text, edited_at=msg.edited_at,
+            )
+            return await self._to_message_out(s, msg)
 
 MessageService = MessageServiceTp()

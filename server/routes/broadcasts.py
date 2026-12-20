@@ -43,11 +43,25 @@ async def delete_broadcast_group(
     await BroadcastService.delete_broadcast_group(actor, group_id)
 
 
+# @router.post("/send", response_model=BroadcastSentResponse)
+# @require_roles(UserRole.TEACHER, UserRole.SUPER_TEACHER, UserRole.MODERATOR)
+# async def send_broadcast(
+#     target: dict,
+#     text: str,
+#     actor: Actor = Depends(get_current_actor),
+# ):
+#     return await BroadcastService.send_broadcast(actor, target, text)
+
+from pydantic import BaseModel
+
+class BroadcastSendIn(BaseModel):
+    target: dict
+    text: str
+
 @router.post("/send", response_model=BroadcastSentResponse)
 @require_roles(UserRole.TEACHER, UserRole.SUPER_TEACHER, UserRole.MODERATOR)
 async def send_broadcast(
-    target: dict,
-    text: str,
+    data: BroadcastSendIn,
     actor: Actor = Depends(get_current_actor),
 ):
-    return await BroadcastService.send_broadcast(actor, target, text)
+    return await BroadcastService.send_broadcast(actor, data.target, data.text)

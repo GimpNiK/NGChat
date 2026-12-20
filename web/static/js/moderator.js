@@ -5,10 +5,16 @@ function authHeaders() {
 async function api(path, opts = {}) {
     const res = await fetch(`${API}${path}`, { headers: authHeaders(), ...opts });
     if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `HTTP ${res.status}`);
+        let detail = `HTTP ${res.status}`;
+        try {
+            const err = await res.json();
+            if (err?.detail) detail = err.detail;
+        } catch (_) {}
+        throw new Error(detail);
     }
-    return res.json();
+    if (res.status === 204) return null;          // ← вот фикс
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;         // ← страховка на пустое тело
 }
 function escapeHtml(s) {
     return (s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

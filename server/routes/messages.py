@@ -69,3 +69,13 @@ async def mark_chat_read(
     return await MessageService.mark_chat_read(
         actor, data.chat_id, data.up_to_message_id,
     )
+
+from schemas.message import MessageEditIn
+
+@router.patch("/{message_id}", response_model=MessageOut)
+async def edit_message(
+    message_id: uuid.UUID,
+    data: MessageEditIn,
+    actor: Actor = Depends(get_current_actor),
+):
+    return await MessageService.edit_message(actor, message_id, data.text)

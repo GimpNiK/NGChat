@@ -87,11 +87,24 @@ class EventPublisherTp:
 
     # ---------- сообщения (ЧАСТЫЕ — с данными) ----------
 
-    async def new_message(self,chat_id: uuid.UUID,message_id: uuid.UUID,author_id: uuid.UUID,text: str,created_at: datetime,*,author_role: str | None = None,reply_to_id: uuid.UUID | None = None,recipients: list[uuid.UUID] | None = None,seq: int | None = None,) -> None:
+    async def new_message(
+        self,
+        chat_id: uuid.UUID,
+        message_id: uuid.UUID,
+        author_id: uuid.UUID,
+        text: str,
+        created_at: datetime,
+        *,
+        author_role: str | None = None,
+        reply_to_id: uuid.UUID | None = None,
+        recipients: list[uuid.UUID] | None = None,
+        seq: int | None = None,
+        recipient_statuses: list | None = None,   # ← новое: list[RecipientStatusOut]
+    ) -> None:
         """
         ЧАСТОЕ: сообщение целиком для in-place отрисовки.
-        Если seq не передан — ставим 0 (клиент всё равно дозапросит,
-        если увидит разрыв). Лучше передавать реальный seq.
+        recipient_statuses — статусы получателей (PENDING/SENT/READ),
+        чтобы фронт сразу показал ✓ / ✓✓.
         """
         msg_out = MessageOut(
             id=message_id,
@@ -104,6 +117,7 @@ class EventPublisherTp:
             status="SENT",
             is_deleted=False,
             created_at=created_at,
+            recipients=recipient_statuses or [],
         )
         event = self._dump(WsMessageNew(chat_id=chat_id, message=msg_out))
         targets = recipients if recipients is not None else await self._chat_members(chat_id)

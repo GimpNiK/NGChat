@@ -45,9 +45,18 @@
                 <div class="chat-header-title" id="chat-title">Выберите чат</div>
             </header>
             <div class="messages-container" id="messages-container"></div>
-            <div class="chat-input-area">
-                <input type="text" class="chat-input" id="message-input" placeholder="Напишите сообщение...">
-                <button class="send-btn" id="send-btn">Отправить</button>
+            <div class="chat-input-area" style="flex-direction:column; align-items:stretch;">
+                <div id="reply-banner" class="reply-banner hidden">
+                    <div class="reply-banner-body">
+                        <div class="reply-banner-author" id="reply-banner-author"></div>
+                        <div class="reply-banner-text" id="reply-banner-text"></div>
+                    </div>
+                    <button class="icon-btn" id="reply-cancel" title="Отмена">✕</button>
+                </div>
+                <div style="display:flex; gap:12px;">
+                    <input type="text" class="chat-input" id="message-input" placeholder="Напишите сообщение...">
+                    <button class="send-btn" id="send-btn">Отправить</button>
+                </div>
             </div>
         </section>
 
@@ -167,8 +176,9 @@
             </div>
         </div>
     </div>
-
+    <script src="/static/js/ui-dialogs.js"></script>
     <script src="/static/js/auth-guard.js"></script>
+    <script src="/static/js/ws-client.js"></script>
     <script src="/static/js/chat.js"></script>
     <script src="/static/js/broadcast.js"></script>
     

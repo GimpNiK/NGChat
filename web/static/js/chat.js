@@ -10,17 +10,23 @@ function authHeaders() {
 async function api(path, opts = {}) {
     const res = await fetch(`${API}${path}`, { headers: authHeaders(), ...opts });
     if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `HTTP ${res.status}`);
+        let detail = `HTTP ${res.status}`;
+        try {
+            const err = await res.json();
+            if (err?.detail) detail = err.detail;
+        } catch (_) {}
+        throw new Error(detail);
     }
-    return res.json();
+    if (res.status === 204) return null;          // ← вот фикс
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;         // ← страховка на пустое тело
 }
 
 let currentChatId = null;
 let currentFilter = "all";
 let currentChatType = null;
 let usersMap = {}; // Словарь для быстрого поиска имен по ID: { "uuid": "Иван Иванов" }
-
+let replyTo = null; // { id, authorName, text }
 // ==========================================
 // 1. СПИСОК ЧАТОВ
 // ==========================================
@@ -74,7 +80,7 @@ async function loadChats() {
 async function openChat(chatId, title, type) {
     currentChatId = chatId;
     currentChatType = type;
-    
+
     const titleEl = document.getElementById("chat-title");
     if (titleEl) titleEl.textContent = title;
 
@@ -82,63 +88,64 @@ async function openChat(chatId, title, type) {
         el.classList.toggle("active", el.dataset.id === chatId);
     });
 
-    // Управление видимостью кнопки добавления участников
-    const addMemberBtn = document.getElementById("add-member-btn");
-    if (addMemberBtn) {
-        if (type === "DM") {
-            addMemberBtn.style.display = "none";
-        } else {
-            addMemberBtn.style.display = "flex";
-        }
+    // ---- Кнопки управления чатом в шапке ----
+    let actionsEl = document.getElementById("chat-header-actions");
+    if (!actionsEl) {
+        actionsEl = document.createElement("div");
+        actionsEl.id = "chat-header-actions";
+        actionsEl.className = "chat-header-actions";
+        document.querySelector(".chat-header")?.appendChild(actionsEl);
+    }
+    actionsEl.innerHTML = "";
+
+    // Переименовать — только для не-DM
+    if (type !== "DM") {
+        const editBtn = document.createElement("button");
+        editBtn.className = "icon-btn";
+        editBtn.title = "Переименовать чат";
+        editBtn.textContent = "✏️";
+        editBtn.onclick = () => renameChat(chatId, title);
+        actionsEl.appendChild(editBtn);
     }
 
-    // Загружаем карту пользователей, если она еще пуста
+    // Покинуть чат — всегда
+    const leaveBtn = document.createElement("button");
+    leaveBtn.className = "icon-btn danger";
+    leaveBtn.title = "Покинуть чат";
+    leaveBtn.textContent = "🚪";
+    leaveBtn.onclick = () => leaveChat(chatId);
+    actionsEl.appendChild(leaveBtn);
+
+    // Удалить чат — всегда (бэкенд проверит права)
+    const deleteBtn = document.createElement("button");
+    deleteBtn.className = "icon-btn danger";
+    deleteBtn.title = "Удалить чат";
+    deleteBtn.textContent = "🗑";
+    deleteBtn.onclick = () => deleteChat(chatId);
+    actionsEl.appendChild(deleteBtn);
+
+    // ---- Кнопка добавления участников (только не-DM) ----
+    const addMemberBtn = document.getElementById("add-member-btn");
+    if (addMemberBtn) {
+        addMemberBtn.style.display = (type === "DM") ? "none" : "flex";
+    }
+
+    // ---- Карта пользователей ----
     if (Object.keys(usersMap).length === 0) {
         await loadUsersMap();
     }
 
+    // ---- Сообщения и участники ----
     await loadMessages();
     loadChatMembers(chatId);
 
+    // ---- Пометить прочитанным ----
     try {
         await api(`/api/messages/read`, {
             method: "POST",
             body: JSON.stringify({ chat_id: chatId, up_to_message_id: null }),
         });
     } catch (e) {}
-}
-
-// Функция загрузки всех пользователей в память
-async function loadUsersMap() {
-    try {
-        const data = await api("/api/users/?page=1&limit=100");
-        data.items.forEach(u => {
-            usersMap[u.id] = u.full_name;
-        });
-    } catch (e) {
-        console.error("Не удалось загрузить список пользователей для отображения имен", e);
-    }
-}
-
-// ==========================================
-// 3. СООБЩЕНИЯ И ЦВЕТА ПО РОЛЯМ
-// ==========================================
-function getRoleColor(role) {
-    const map = {
-        "STUDENT":       "#FFF8E1",
-        "TEACHER":       "#FFE0B2",
-        "SUPER_TEACHER": "#FFCCBC",
-        "MODERATOR":     "#EF9A9A",
-        "SYSTEM":        "#BDBDBD"
-    };
-    const textColorMap = {
-        "STUDENT":       "#5D4037",
-        "TEACHER":       "#E65100",
-        "SUPER_TEACHER": "#BF3602",
-        "MODERATOR":     "#B71C1C",
-        "SYSTEM":        "#424242"
-    };
-    return { bg: map[role] || "#f5f5f5", text: textColorMap[role] || "#333" };
 }
 
 function appendMessage(m) {
@@ -149,8 +156,10 @@ function appendMessage(m) {
     const isMine = m.author_id === window.CURRENT_USER?.id;
     el.className = "message " + (isMine ? "out" : "in");
     el.dataset.id = m.id;
+    if (m.recipients) {
+    el.dataset.recipients = JSON.stringify(m.recipients);
+}
 
-    // Цвета фона и текста
     if (!isMine) {
         const colors = getRoleColor(m.author_role || "STUDENT");
         el.style.backgroundColor = colors.bg;
@@ -159,9 +168,11 @@ function appendMessage(m) {
 
     let statusIcon = "";
     if (isMine) {
-        if (m.id.startsWith("temp_")) statusIcon = "⏳";
-        else if (m.status === "DELETED") statusIcon = "🗑";
-        else if (m.recipients && m.recipients.length > 0) {
+        if (m.id.startsWith("temp_")) {
+            statusIcon = "⏳";
+        } else if (m.status === "DELETED") {
+            statusIcon = "🗑";
+        } else if (m.recipients && m.recipients.length > 0) {
             const allRead = m.recipients.every(r => r.status === "READ");
             statusIcon = allRead ? "✓✓" : "✓";
         } else {
@@ -170,22 +181,54 @@ function appendMessage(m) {
     }
 
     const time = new Date(m.created_at).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" });
-    
-    // ПОЛУЧАЕМ ИМЯ АВТОРА ИЗ КАРТЫ
     const authorName = usersMap[m.author_id] || "Пользователь";
-    
-    // ДОБАВЛЯЕМ ИМЯ ТОЛЬКО ДЛЯ ВХОДЯЩИХ СООБЩЕНИЙ
-    const authorNameHtml = !isMine 
-        ? `<div class="message-author" style="font-size:11px; font-weight:bold; margin-bottom:4px; opacity:0.8;">${escapeHtml(authorName)}</div>` 
-        : '';
+
+    const authorNameHtml = !isMine
+        ? `<div class="message-author">${escapeHtml(authorName)}</div>` : '';
+
+    // Reply quote (if this message is a reply)
+    let replyQuote = "";
+    if (m.reply_to_id) {
+        const parent = box.querySelector(`[data-id="${m.reply_to_id}"]`);
+        const parentText = parent?.querySelector(".message-text")?.textContent || "…";
+        const parentAuthor = parent?.querySelector(".message-author")?.textContent || "";
+        replyQuote = `
+            <div class="message-reply-quote">
+                ${!isMine ? `<b>${escapeHtml(parentAuthor)}</b>: ` : ''}${escapeHtml(parentText.slice(0, 80))}
+            </div>`;
+    }
+
+    const editedHtml = m.edited_at ? `<span class="message-edited">(изм.)</span>` : "";
+
+    // Action buttons
+    const actions = [];
+    actions.push(`<button class="message-action-btn" data-act="reply" title="Ответить">↩</button>`);
+    if (isMine && !m.id.startsWith("temp_") && m.status !== "DELETED") {
+        actions.push(`<button class="message-action-btn" data-act="edit" title="Изменить">✏️</button>`);
+        actions.push(`<button class="message-action-btn" data-act="delete" title="Удалить">🗑</button>`);
+    }
 
     el.innerHTML = `
         ${authorNameHtml}
-        <div class="message-text">${escapeHtml(m.text)}</div>
+        ${replyQuote}
+        <div class="message-text">${escapeHtml(m.text)}${editedHtml}</div>
         <div class="message-meta">
             <span class="message-time">${time}</span>
             <span class="message-status">${statusIcon}</span>
-        </div>`;
+        </div>
+        <div class="message-actions">${actions.join("")}</div>`;
+
+    // Wire actions
+    el.querySelectorAll(".message-action-btn").forEach(btn => {
+        btn.onclick = (e) => {
+            e.stopPropagation();
+            const act = btn.dataset.act;
+            if (act === "reply") startReply(m);
+            else if (act === "edit") startEdit(m, el);
+            else if (act === "delete") deleteMessage(m, el);
+        };
+    });
+
     box.appendChild(el);
 }
 
@@ -196,19 +239,49 @@ async function sendMessage() {
 
     input.value = "";
     const tempId = "temp_" + Date.now();
-    
-    appendMessage({ id: tempId, author_id: window.CURRENT_USER?.id, text, status: "SENDING", created_at: new Date().toISOString() });
-    document.getElementById("messages-container").scrollTop = document.getElementById("messages-container").scrollHeight;
+    const pendingReply = replyTo;
+    clearReply();
+
+    appendMessage({
+        id: tempId, author_id: window.CURRENT_USER?.id, text,
+        status: "SENDING", created_at: new Date().toISOString(),
+        reply_to_id: pendingReply?.id || null,
+    });
+    const box = document.getElementById("messages-container");
+    box.scrollTop = box.scrollHeight;
 
     try {
-        const res = await api("/api/messages/", { method: "POST", body: JSON.stringify({ chat_id: currentChatId, text }) });
+        let res;
+        if (pendingReply) {
+            res = await api("/api/messages/reply", {
+                method: "POST",
+                body: JSON.stringify({
+                    chat_id: currentChatId,
+                    reply_to_id: pendingReply.id,
+                    text,
+                }),
+            });
+        } else {
+            res = await api("/api/messages/", {
+                method: "POST",
+                body: JSON.stringify({ chat_id: currentChatId, text }),
+            });
+        }
+
         const tempEl = document.querySelector(`[data-id="${tempId}"]`);
         if (tempEl) {
-            tempEl.dataset.id = res.id;
-            tempEl.classList.remove("sending");
-            tempEl.classList.add("sent");
-            const statusEl = tempEl.querySelector(".message-status");
-            if (statusEl) statusEl.textContent = "✓";
+            const realEl = document.querySelector(`[data-id="${res.id}"]`);
+            if (realEl) {
+                // WS уже вставил настоящее сообщение — temp не нужен
+                tempEl.remove();
+            } else {
+                // WS ещё не пришёл — помечаем temp как отправленное
+                tempEl.dataset.serverId = res.id;
+                tempEl.classList.remove("sending");
+                tempEl.classList.add("sent");
+                const statusEl = tempEl.querySelector(".message-status");
+                if (statusEl) statusEl.textContent = "✓";
+            }
         }
         await loadChats();
     } catch (e) {
@@ -305,23 +378,25 @@ const membersListContainer = document.getElementById("members-list-container");
 
 document.getElementById("add-member-btn")?.addEventListener("click", async () => {
     if (!currentChatId) return alert("Сначала выберите чат");
-    
+
     const list = document.getElementById("add-member-list");
-    if(!list) return;
+    if (!list) return;
 
     list.innerHTML = "<div style='padding:10px; text-align:center'>Загрузка...</div>";
     addMemberModal.style.display = "flex";
 
     try {
-        const [usersData, membersData] = await Promise.all([
+        const [usersData, membersResp] = await Promise.all([
             api("/api/users/?page=1&limit=100"),
-            api(`/api/chats/${currentChatId}/members`)
+            api(`/api/chats/${currentChatId}/members`),
         ]);
 
+        const membersData = membersResp.items || [];          // ← вот фикс
         const existingIds = new Set(membersData.map(m => m.user_id));
         const me = window.CURRENT_USER?.id;
 
-        const availableUsers = usersData.items.filter(u => u.id !== me && !existingIds.has(u.id));
+        const availableUsers = (usersData.items || [])
+            .filter(u => u.id !== me && !existingIds.has(u.id));
 
         if (availableUsers.length === 0) {
             list.innerHTML = "<div style='padding:10px; text-align:center; color:var(--text-muted)'>Нет доступных пользователей</div>";
@@ -334,7 +409,7 @@ document.getElementById("add-member-btn")?.addEventListener("click", async () =>
                     </div>
                     <button class="btn btn-primary" style="padding:4px 12px; font-size:12px;">Добавить</button>
                 </div>`).join("");
-            
+
             list.querySelectorAll(".user-row").forEach(row => {
                 row.onclick = async () => {
                     const uid = row.dataset.uid;
@@ -344,40 +419,41 @@ document.getElementById("add-member-btn")?.addEventListener("click", async () =>
                     try {
                         await api(`/api/chats/${currentChatId}/members`, {
                             method: "POST",
-                            body: JSON.stringify({ user_id: uid, role: "MEMBER" })
+                            body: JSON.stringify({ user_id: uid, role: "MEMBER" }),
                         });
                         addMemberModal.style.display = "none";
-                        loadChatMembers(currentChatId); 
+                        loadChatMembers(currentChatId);
                         alert("Участник успешно добавлен");
-                    } catch (e) { 
-                        alert("Ошибка: " + e.message); 
+                    } catch (e) {
+                        alert("Ошибка: " + e.message);
                         btn.textContent = "Добавить";
                         btn.disabled = false;
                     }
                 };
             });
         }
-    } catch (e) { 
-        list.innerHTML = "<div style='color:red; padding:10px'>Ошибка загрузки данных</div>"; 
+    } catch (e) {
+        list.innerHTML = "<div style='color:red; padding:10px'>Ошибка загрузки данных</div>";
     }
 });
 
 addMemberModal?.querySelectorAll("[data-close]").forEach(b => b.onclick = () => addMemberModal.style.display = "none");
 
 async function loadChatMembers(chatId) {
-    if (!membersListContainer) return; 
-    
+    if (!membersListContainer) return;
+
     try {
-        const members = await api(`/api/chats/${chatId}/members`);
-        const usersData = await api("/api/users/?page=1&limit=100"); 
-        
+        const membersResp = await api(`/api/chats/${chatId}/members`);
+        const members = membersResp.items || [];   // ← вот фикс
+
+        const usersData = await api("/api/users/?page=1&limit=100");
         const userMap = {};
-        usersData.items.forEach(u => userMap[u.id] = u);
+        (usersData.items || []).forEach(u => userMap[u.id] = u);
 
         membersListContainer.innerHTML = members.map(m => {
             const u = userMap[m.user_id] || { full_name: "Неизвестно", role: "" };
             const isMe = m.user_id === window.CURRENT_USER?.id;
-            
+
             return `
             <div class="user-row" style="padding:10px 0; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color);">
                 <div class="user-row-info">
@@ -387,7 +463,7 @@ async function loadChatMembers(chatId) {
                 ${!isMe ? `<button class="icon-btn danger" onclick="removeMember('${chatId}', '${m.user_id}')" title="Удалить из чата">🗑️</button>` : ''}
             </div>`;
         }).join("");
-        
+
         if (members.length === 0) {
             membersListContainer.innerHTML = "<div style='padding:10px; color:var(--text-muted)'>В чате пока только вы</div>";
         }
@@ -513,7 +589,23 @@ function escapeHtml(s) {
     if (!s) return "";
     return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
-
+function getRoleColor(role) {
+    const map = {
+        "STUDENT":       "#FFF8E1",
+        "TEACHER":       "#FFE0B2",
+        "SUPER_TEACHER": "#FFCCBC",
+        "MODERATOR":     "#EF9A9A",
+        "SYSTEM":        "#BDBDBD"
+    };
+    const textColorMap = {
+        "STUDENT":       "#5D4037",
+        "TEACHER":       "#E65100",
+        "SUPER_TEACHER": "#BF3602",
+        "MODERATOR":     "#B71C1C",
+        "SYSTEM":        "#424242"
+    };
+    return { bg: map[role] || "#f5f5f5", text: textColorMap[role] || "#333" };
+}
 document.getElementById("send-btn")?.addEventListener("click", sendMessage);
 document.getElementById("message-input")?.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
@@ -529,10 +621,212 @@ document.querySelectorAll(".tab").forEach(btn => {
 });
 
 document.getElementById("chat-search")?.addEventListener("input", () => loadChats());
+// ==========================================
+// 8. WEBSOCKET EVENTS
+// ==========================================
+function registerWsHandlers() {
+    if (typeof wsOn !== "function") return;
 
+    // Новое сообщение
+    wsOn("message.new", (ev) => {
+        const m = ev.message;
+        if (!m) return;
+
+        // Если это наш собственный optimistic temp — удаляем его
+        const tempEl = document.querySelector(`[data-server-id="${m.id}"]`);
+        if (tempEl) tempEl.remove();
+
+        if (m.chat_id === currentChatId) {
+            if (!document.querySelector(`[data-id="${m.id}"]`)) {
+                appendMessage(m);
+                const box = document.getElementById("messages-container");
+                if (box) box.scrollTop = box.scrollHeight;
+            }
+            api(`/api/messages/read`, {
+                method: "POST",
+                body: JSON.stringify({ chat_id: currentChatId, up_to_message_id: null }),
+            }).catch(() => {});
+        }
+        loadChats();
+    });
+
+    // Сообщение отредактировано
+    wsOn("message.edited", (ev) => {
+        const el = document.querySelector(`[data-id="${ev.message_id}"]`);
+        if (!el) return;
+        const textEl = el.querySelector(".message-text");
+        if (textEl) {
+            textEl.innerHTML = `${escapeHtml(ev.text)}<span class="message-edited">(изм.)</span>`;
+        }
+    });
+
+    // Сообщение удалено
+    wsOn("message.deleted", (ev) => {
+        const el = document.querySelector(`[data-id="${ev.message_id}"]`);
+        if (el) el.remove();
+    });
+
+    // Прочитано
+    wsOn("message.read", (ev) => {
+    const el = document.querySelector(`[data-id="${ev.message_id}"]`);
+    if (!el) return;
+    const statusEl = el.querySelector(".message-status");
+    if (!statusEl) return;
+
+    let rec = [];
+    try { rec = JSON.parse(el.dataset.recipients || "[]"); } catch (_) {}
+    rec = rec.map(r => r.user_id === ev.user_id ? { ...r, status: "READ" } : r);
+    el.dataset.recipients = JSON.stringify(rec);
+
+    const allRead = rec.length > 0 && rec.every(r => r.status === "READ");
+    statusEl.textContent = allRead ? "✓✓" : "✓";
+});
+
+    // Чат создан
+    wsOn("chat.created", () => loadChats());
+
+    // Чат обновлён (название)
+    wsOn("chat.updated", (ev) => {
+        loadChats();
+        if (ev.chat_id === currentChatId) {
+            // обновим заголовок при следующем openChat; пока просто перезагрузим список
+        }
+    });
+
+    // Изменился состав участников
+    wsOn("chat.members_changed", (ev) => {
+        if (ev.chat_id === currentChatId) loadChatMembers(currentChatId);
+    });
+
+    // Чат удалён
+    wsOn("chat.deleted", (ev) => {
+        if (ev.chat_id === currentChatId) {
+            currentChatId = null;
+            document.getElementById("messages-container").innerHTML = "";
+            document.getElementById("chat-title").textContent = "Выберите чат";
+            const actions = document.getElementById("chat-header-actions");
+            if (actions) actions.innerHTML = "";
+        }
+        loadChats();
+    });
+
+    // Профиль пользователя обновлён
+    wsOn("user.profile_updated", () => {
+        // можно перезагрузить usersMap
+        usersMap = {};
+        loadUsersMap();
+    });
+}
+
+registerWsHandlers();
 if (window.CURRENT_USER) loadChats();
 else {
     const wait = setInterval(() => {
         if (window.CURRENT_USER) { clearInterval(wait); loadChats(); }
     }, 100);
 }
+function startReply(m) {
+    replyTo = {
+        id: m.id,
+        authorName: usersMap[m.author_id] || "Пользователь",
+        text: m.text,
+    };
+    document.getElementById("reply-banner-author").textContent = replyTo.authorName;
+    document.getElementById("reply-banner-text").textContent = replyTo.text;
+    document.getElementById("reply-banner").classList.remove("hidden");
+    document.getElementById("message-input").focus();
+}
+
+function clearReply() {
+    replyTo = null;
+    document.getElementById("reply-banner").classList.add("hidden");
+}
+
+document.getElementById("reply-cancel")?.addEventListener("click", clearReply);
+
+async function startEdit(m, el) {
+    const newText = prompt("Изменить сообщение:", m.text);
+    if (newText === null) return;
+    const trimmed = newText.trim();
+    if (!trimmed || trimmed === m.text) return;
+
+    try {
+        const res = await api(`/api/messages/${m.id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ text: trimmed }),
+        });
+        const textEl = el.querySelector(".message-text");
+        if (textEl) {
+            textEl.innerHTML = `${escapeHtml(res.text)}<span class="message-edited">(изм.)</span>`;
+        }
+    } catch (e) {
+        alert("Ошибка редактирования: " + e.message);
+    }
+}
+async function deleteMessage(m, el) {
+    if (!confirm("Удалить сообщение?")) return;
+    try {
+        await api(`/api/messages/${m.id}`, { method: "DELETE" });
+        el.remove();
+    } catch (e) {
+        alert("Ошибка удаления: " + e.message);
+    }
+}
+
+async function renameChat(chatId, oldTitle) {
+    const newTitle = prompt("Новое название чата:", oldTitle || "");
+    if (newTitle === null) return;
+    const trimmed = newTitle.trim();
+    if (!trimmed || trimmed === oldTitle) return;
+    try {
+        await api(`/api/chats/${chatId}`, {
+            method: "PATCH",
+            body: JSON.stringify({ title: trimmed }),
+        });
+        document.getElementById("chat-title").textContent = trimmed;
+        loadChats();
+    } catch (e) {
+        alert("Ошибка: " + e.message);
+    }
+}
+
+async function leaveChat(chatId) {
+    if (!confirm("Покинуть чат?")) return;
+    try {
+        await api(`/api/chats/${chatId}/leave`, { method: "POST" });
+        currentChatId = null;
+        document.getElementById("messages-container").innerHTML = "";
+        document.getElementById("chat-title").textContent = "Выберите чат";
+        document.getElementById("chat-header-actions").innerHTML = "";
+        loadChats();
+    } catch (e) {
+        alert("Ошибка: " + e.message);
+    }
+}
+
+async function deleteChat(chatId) {
+    if (!confirm("Удалить чат? Это действие необратимо.")) return;
+    try {
+        await api(`/api/chats/${chatId}`, { method: "DELETE" });
+        currentChatId = null;
+        document.getElementById("messages-container").innerHTML = "";
+        document.getElementById("chat-title").textContent = "Выберите чат";
+        document.getElementById("chat-header-actions").innerHTML = "";
+        loadChats();
+    } catch (e) {
+        alert("Ошибка: " + e.message);
+    }
+}
+// Функция загрузки всех пользователей в память
+async function loadUsersMap() {
+    try {
+        const data = await api("/api/users/?page=1&limit=100");
+        (data.items || []).forEach(u => {
+            usersMap[u.id] = u.full_name;
+        });
+    } catch (e) {
+        console.error("Не удалось загрузить список пользователей для отображения имен", e);
+    }
+}
+registerWsHandlers();
+if (localStorage.getItem("access_token")) wsConnect();
