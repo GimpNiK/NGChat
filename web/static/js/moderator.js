@@ -98,7 +98,8 @@ async function editUser(id) {
 }
 
 async function deleteUser(id) {
-    if (!confirm("Удалить пользователя?")) return;
+    const ok = await uiConfirm("Удаление", "Удалить пользователя?", { danger: true });
+    if (!ok) return;
     await api(`/api/users/${id}`, { method: "DELETE" });
     loadUsers();
 }
@@ -115,7 +116,7 @@ document.getElementById("u-save").addEventListener("click", async () => {
         email: document.getElementById("u-email").value.trim() || null,
         phone: document.getElementById("u-phone").value.trim() || null,
     };
-    if (!data.full_name) return alert("ФИО обязательно");
+    if (!data.full_name) { await uiAlert("Ошибка", "ФИО обязательно"); return; }
     try {
         if (editingUserId) {
             await api(`/api/users/${editingUserId}`, { method: "PATCH", body: JSON.stringify(data) });
@@ -125,13 +126,14 @@ document.getElementById("u-save").addEventListener("click", async () => {
         userModal.style.display = "none";
         loadUsers();
     } catch (e) {
-        alert("Ошибка: " + e.message);
+        await uiAlert("Ошибка", e.message);
     }
 });
 
 document.getElementById("u-delete").addEventListener("click", async () => {
     if (!editingUserId) return;
-    if (!confirm("Удалить пользователя?")) return;
+    const ok = await uiConfirm("Удаление", "Удалить пользователя?", { danger: true });
+    if (!ok) return;
     await api(`/api/users/${editingUserId}`, { method: "DELETE" });
     userModal.style.display = "none";
     loadUsers();

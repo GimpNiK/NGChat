@@ -354,8 +354,8 @@ if (chatModal) {
         const title = cTitle ? cTitle.value.trim() : null;
         const member_ids = Array.from(document.querySelectorAll(".c-member-check:checked")).map(c => c.value);
         
-        if (!title) return alert("Укажите название чата");
-        if (member_ids.length === 0) return alert("Добавьте хотя бы одного участника");
+        if (!title) { await uiAlert("Ошибка", "Укажите название чата"); return; }
+        if (member_ids.length === 0) { await uiAlert("Ошибка", "Добавьте хотя бы одного участника"); return; }
         
         try {
             await api("/api/chats/", {
@@ -365,7 +365,7 @@ if (chatModal) {
             chatModal.style.display = "none";
             loadChats();
         } catch (e) { 
-            alert("Ошибка: " + e.message); 
+            await uiAlert("Ошибка", e.message); 
         }
     });
 }
@@ -377,7 +377,7 @@ const addMemberModal = document.getElementById("add-member-modal");
 const membersListContainer = document.getElementById("members-list-container");
 
 document.getElementById("add-member-btn")?.addEventListener("click", async () => {
-    if (!currentChatId) return alert("Сначала выберите чат");
+    if (!currentChatId) { await uiAlert("Внимание", "Сначала выберите чат"); return; }
 
     const list = document.getElementById("add-member-list");
     if (!list) return;
@@ -411,26 +411,26 @@ document.getElementById("add-member-btn")?.addEventListener("click", async () =>
                 </div>`).join("");
 
             list.querySelectorAll(".user-row").forEach(row => {
-                row.onclick = async () => {
-                    const uid = row.dataset.uid;
-                    const btn = row.querySelector("button");
-                    btn.textContent = "...";
-                    btn.disabled = true;
-                    try {
-                        await api(`/api/chats/${currentChatId}/members`, {
-                            method: "POST",
-                            body: JSON.stringify({ user_id: uid, role: "MEMBER" }),
-                        });
-                        addMemberModal.style.display = "none";
-                        loadChatMembers(currentChatId);
-                        alert("Участник успешно добавлен");
-                    } catch (e) {
-                        alert("Ошибка: " + e.message);
-                        btn.textContent = "Добавить";
-                        btn.disabled = false;
-                    }
-                };
-            });
+        row.onclick = async () => {
+            const uid = row.dataset.uid;
+            const btn = row.querySelector("button");
+            btn.textContent = "...";
+            btn.disabled = true;
+            try {
+                await api(`/api/chats/${currentChatId}/members`, {
+                    method: "POST",
+                    body: JSON.stringify({ user_id: uid, role: "MEMBER" }),
+                });
+                addMemberModal.style.display = "none";
+                loadChatMembers(currentChatId);
+                await uiAlert("Готово", "Участник успешно добавлен");
+            } catch (e) {
+                await uiAlert("Ошибка", e.message);
+                btn.textContent = "Добавить";
+                btn.disabled = false;
+            }
+        };
+    });
         }
     } catch (e) {
         list.innerHTML = "<div style='color:red; padding:10px'>Ошибка загрузки данных</div>";
@@ -472,9 +472,10 @@ async function loadChatMembers(chatId) {
     }
 }
 
-window.removeMember = async function(chatId, userId) {
-    if (!confirm("Вы уверены, что хотите удалить этого участника из чата?")) return;
-    
+window.removeMember = async function (chatId, userId) {
+    const ok = await uiConfirm("Удаление участника", "Удалить этого участника из чата?", { danger: true });
+    if (!ok) return;
+
     try {
         await api(`/api/chats/${chatId}/members/${userId}`, { method: "DELETE" });
         loadChatMembers(chatId);
@@ -485,7 +486,7 @@ window.removeMember = async function(chatId, userId) {
             document.getElementById("chat-title").textContent = "Выберите чат";
         }
     } catch (e) {
-        alert("Ошибка удаления: " + e.message);
+        await uiAlert("Ошибка удаления", e.message);
     }
 };
 
@@ -577,7 +578,7 @@ if (searchInput) {
             await loadChats();
         } catch (e) {
             if (e.message.includes("already exists")) await loadChats();
-            else alert("Ошибка: " + e.message);
+            else await uiAlert("Ошибка", e.message);
         }
     }
 }
@@ -725,7 +726,11 @@ else {
         if (window.CURRENT_USER) { clearInterval(wait); loadChats(); }
     }, 100);
 }
-function startReply(m) {
+async function startReply(m) {
+    if (m.id.startsWith("temp_")) {
+        await uiAlert("Подождите", "Сообщение ещё отправляется");
+        return;
+    }
     replyTo = {
         id: m.id,
         authorName: usersMap[m.author_id] || "Пользователь",
@@ -745,7 +750,10 @@ function clearReply() {
 document.getElementById("reply-cancel")?.addEventListener("click", clearReply);
 
 async function startEdit(m, el) {
-    const newText = prompt("Изменить сообщение:", m.text);
+    const newText = await uiPrompt("Изменить сообщение", "", {
+        defaultValue: m.text,
+        okText: "Сохранить",
+    });
     if (newText === null) return;
     const trimmed = newText.trim();
     if (!trimmed || trimmed === m.text) return;
@@ -760,21 +768,25 @@ async function startEdit(m, el) {
             textEl.innerHTML = `${escapeHtml(res.text)}<span class="message-edited">(изм.)</span>`;
         }
     } catch (e) {
-        alert("Ошибка редактирования: " + e.message);
+        await uiAlert("Ошибка редактирования", e.message);
     }
 }
 async function deleteMessage(m, el) {
-    if (!confirm("Удалить сообщение?")) return;
+    const ok = await uiConfirm("Удаление", "Удалить сообщение?", { danger: true });
+    if (!ok) return;
     try {
         await api(`/api/messages/${m.id}`, { method: "DELETE" });
         el.remove();
     } catch (e) {
-        alert("Ошибка удаления: " + e.message);
+        await uiAlert("Ошибка удаления", e.message);
     }
 }
 
 async function renameChat(chatId, oldTitle) {
-    const newTitle = prompt("Новое название чата:", oldTitle || "");
+    const newTitle = await uiPrompt("Переименовать чат", "", {
+        defaultValue: oldTitle || "",
+        okText: "Сохранить",
+    });
     if (newTitle === null) return;
     const trimmed = newTitle.trim();
     if (!trimmed || trimmed === oldTitle) return;
@@ -786,12 +798,13 @@ async function renameChat(chatId, oldTitle) {
         document.getElementById("chat-title").textContent = trimmed;
         loadChats();
     } catch (e) {
-        alert("Ошибка: " + e.message);
+        await uiAlert("Ошибка", e.message);
     }
 }
 
 async function leaveChat(chatId) {
-    if (!confirm("Покинуть чат?")) return;
+    const ok = await uiConfirm("Выход", "Покинуть чат?");
+    if (!ok) return;
     try {
         await api(`/api/chats/${chatId}/leave`, { method: "POST" });
         currentChatId = null;
@@ -800,12 +813,13 @@ async function leaveChat(chatId) {
         document.getElementById("chat-header-actions").innerHTML = "";
         loadChats();
     } catch (e) {
-        alert("Ошибка: " + e.message);
+        await uiAlert("Ошибка", e.message);
     }
 }
 
 async function deleteChat(chatId) {
-    if (!confirm("Удалить чат? Это действие необратимо.")) return;
+    const ok = await uiConfirm("Удаление чата", "Удалить чат? Это действие необратимо.", { danger: true });
+    if (!ok) return;
     try {
         await api(`/api/chats/${chatId}`, { method: "DELETE" });
         currentChatId = null;
@@ -814,7 +828,7 @@ async function deleteChat(chatId) {
         document.getElementById("chat-header-actions").innerHTML = "";
         loadChats();
     } catch (e) {
-        alert("Ошибка: " + e.message);
+        await uiAlert("Ошибка", e.message);
     }
 }
 // Функция загрузки всех пользователей в память

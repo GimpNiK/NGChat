@@ -170,9 +170,9 @@ window.removeTarget = function(index) {
 
 document.getElementById("bg-save")?.addEventListener("click", async () => {
     const title = bgTitleInput.value.trim();
-    if (!title) return alert("Введите название группы");
-    if (bgTargets.length === 0) return alert("Выберите хотя бы одну цель");
-    
+    if (!title) { await uiAlert("Ошибка", "Введите название группы"); return; }
+    if (bgTargets.length === 0) { await uiAlert("Ошибка", "Выберите хотя бы одну цель"); return; }
+
     try {
         // Отправляем массив объектов, как требует бэкенд
         await api("/api/broadcasts/groups", {
@@ -182,7 +182,7 @@ document.getElementById("bg-save")?.addEventListener("click", async () => {
         bgModal.style.display = "none";
         loadBroadcastGroups();
     } catch (e) { 
-        alert("Ошибка: " + e.message); 
+            await uiAlert("Ошибка", e.message);
     }
 });
 
@@ -198,16 +198,15 @@ function openSendModal(groupId) {
 document.getElementById("confirm-send-broadcast")?.addEventListener("click", async () => {
     const text = broadcastTextInput.value.trim();
     if (!text) return;
-    
     try {
         await api("/api/broadcasts/send", {
             method: "POST",
             body: JSON.stringify({ target: { type: "BROADCAST_GROUP", id: currentBroadcastGroupId }, text }),
         });
         sendModal.style.display = "none";
-        alert("Рассылка успешно отправлена!");
-    } catch (e) { 
-        alert("Ошибка отправки: " + e.message); 
+        await uiAlert("Готово", "Рассылка успешно отправлена!");
+    } catch (e) {
+        await uiAlert("Ошибка отправки", e.message);
     }
 });
 
@@ -215,8 +214,8 @@ async function deleteGroup(id) {
     try {
         await api(`/api/broadcasts/groups/${id}`, { method: "DELETE" });
         loadBroadcastGroups();
-    } catch (e) { 
-        alert("Ошибка: " + e.message); 
+    } catch (e) {
+        await uiAlert("Ошибка", e.message);
     }
 }
 
