@@ -5,7 +5,7 @@ import functools
 import uuid
 from typing import Callable
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from storage import UserRole
@@ -17,17 +17,27 @@ from services.errors import ForbiddenError
 _bearer = HTTPBearer(auto_error=False)
 
 
-
 def get_current_actor(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> Actor:
     if credentials is None:
-        raise ForbiddenError("missing bearer token")
-    payload = decode_token(credentials.credentials)
-    return Actor(
-        user_id=uuid.UUID(payload["sub"]),
-        role=UserRole(payload["role"]),
-    )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="missing bearer token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    try:
+        payload = decode_token(credentials.credentials)
+        return Actor(
+            user_id=uuid.UUID(payload["sub"]),
+            role=UserRole(payload["role"]),
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="invalid token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
 
 def require_roles(*roles: UserRole):

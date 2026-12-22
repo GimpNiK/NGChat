@@ -195,7 +195,11 @@ class MessageServiceTp:
             if actor.role.value != "SYSTEM":
                 if msg.author_id != actor.user_id:
                     raise ForbiddenError("only author can delete")
-                if datetime.now(timezone.utc) - msg.created_at > settings.MESSAGE_DELETE_WINDOW:
+                now = datetime.now(timezone.utc)
+                created = msg.created_at
+                if created.tzinfo is None:
+                    created = created.replace(tzinfo=timezone.utc)
+                if now - created > settings.MESSAGE_DELETE_WINDOW:
                     raise ForbiddenError("delete window expired")
 
             msg.is_deleted = True
