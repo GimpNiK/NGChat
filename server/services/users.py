@@ -9,7 +9,7 @@ from sqlalchemy import select, func
 from storage import get_db_orm
 from storage.db_orm import User, UserRole
 from schemas.actor import Actor
-from schemas.user import UserCreate, ROLE_UPDATE_MAP,UsersListResponse, UserOut
+from schemas.user import UserCreate, ROLE_UPDATE_MAP,SELF_UPDATE_MAP,UsersListResponse, UserOut
 from services.errors import NotFoundError, ValidationError
 from services.events import EventPublisher
 
@@ -47,17 +47,46 @@ class UserServiceTp:
             user = await s.get(User, user_id)
             if not user:
                 raise NotFoundError("user not found")
+
+            # 1. Смена роли (если пришла)
+            new_role = data.get("role")
+            if new_role and new_role != user.role.value:
+                if new_role == "SYSTEM":
+                    raise ValidationError("cannot set SYSTEM")
+                user.role = UserRole(new_role)
+
+            # 2. Валидация остальных полей по НОВОЙ роли
             schema_cls = ROLE_UPDATE_MAP.get(user.role.value)
             if not schema_cls:
                 raise ValidationError("role not editable")
-            validated = schema_cls(**data)
+
+            clean = {k: v for k, v in data.items() if k != "role"}
+            validated = schema_cls(**clean)
             for key, value in validated.model_dump(exclude_unset=True).items():
                 setattr(user, key, value)
+
             user.updated_at = datetime.now(timezone.utc)
             await s.flush()
             await self.events.user_updated(user.id)
             return user
+    async def update_self(self, actor: Actor, data: dict) -> User:
+        async with get_db_orm() as s:
+            user = await s.get(User, actor.user_id)
+            if not user or not user.is_active:
+                raise NotFoundError("user not found")
 
+            schema_cls = SELF_UPDATE_MAP.get(user.role.value)
+            if not schema_cls:
+                raise ValidationError("role not editable")
+
+            validated = schema_cls(**data)
+            for key, value in validated.model_dump(exclude_unset=True).items():
+                setattr(user, key, value)
+
+            user.updated_at = datetime.now(timezone.utc)
+            await s.flush()
+            await self.events.user_updated(user.id)
+            return user
     async def delete_user(self, user_id: uuid.UUID) -> None:
         async with get_db_orm() as s:
             user = await s.get(User, user_id)

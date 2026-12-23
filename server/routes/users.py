@@ -5,19 +5,25 @@ from fastapi import APIRouter, Depends, Query
 
 from storage import UserRole
 from schemas.actor import Actor
-from schemas.user import UserCreate, UserUpdate,UserOut,UsersListResponse
+from schemas.user import UserCreate, UserUpdate,UserOut,UsersListResponse,UserOutUnion
 from core.deps import get_current_actor, require_roles
 from services.users import UserService
 
 router = APIRouter()
 
 
-@router.get("/me", response_model=UserOut)
+@router.get("/me", response_model=UserOutUnion)
 async def get_me(actor: Actor = Depends(get_current_actor)):
     return await UserService.get_me(actor)
 
+@router.patch("/me", response_model=UserOutUnion)
+async def update_me(
+    data: dict,
+    actor: Actor = Depends(get_current_actor),
+):
+    return await UserService.update_self(actor, data)
 
-@router.post("/", response_model=UserOut)
+@router.post("/", response_model=UserOutUnion)
 @require_roles(UserRole.MODERATOR)
 async def create_user(
     data: UserCreate,
@@ -42,7 +48,7 @@ async def get_users(
     return await UserService.get_users(filters, page, limit)
 
 
-@router.get("/{user_id}", response_model=UserOut)
+@router.get("/{user_id}", response_model=UserOutUnion)
 async def get_user_by_id(
     user_id: uuid.UUID,
     actor: Actor = Depends(get_current_actor),
@@ -50,7 +56,7 @@ async def get_user_by_id(
     return await UserService.get_user_by_id(user_id)
 
 
-@router.patch("/{user_id}", response_model=UserOut)
+@router.patch("/{user_id}", response_model=UserOutUnion)
 @require_roles(UserRole.MODERATOR)
 async def update_user(
     user_id: uuid.UUID,

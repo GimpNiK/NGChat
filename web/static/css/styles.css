@@ -1034,3 +1034,24 @@ body.login-page {
     justify-content: flex-end;
     gap: 10px;
 }
+/* ---------- Profile modal ---------- */
+.profile-readonly {
+    padding: 10px 13px;
+    margin-bottom: 15px;
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    color: var(--text-main);
+    min-height: 40px;
+}
+
+/* кликабельная иконка/имя автора */
+.profile-link {
+    cursor: pointer;
+    transition: color 0.2s;
+}
+.profile-link:hover {
+    color: var(--accent);
+    text-decoration: underline;
+}

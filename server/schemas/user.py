@@ -95,11 +95,11 @@ class ModeratorUpdate(BaseModel):
 
 # schemas/user.py (добавить в конец)
 
-class UsersListResponse(BaseModel):
-    items: list[UserOut]
-    total: int
-    page: int
-    limit: int
+# class UsersListResponse(BaseModel):
+#     items: list[UserOut]
+#     total: int
+#     page: int
+#     limit: int
 
 
 # Для PATCH /users/{id} — принимаем dict и валидируем в сервисе через ROLE_UPDATE_MAP,
@@ -119,4 +119,54 @@ ROLE_UPDATE_MAP = {
     "TEACHER":       TeacherUpdate,
     "SUPER_TEACHER": SuperTeacherUpdate,
     "MODERATOR":     ModeratorUpdate,
+}
+# ---------- Смена роли модератором ----------
+class RoleChangeIn(BaseModel):
+    role: Literal["STUDENT", "TEACHER", "SUPER_TEACHER", "MODERATOR"]
+
+
+# ---------- Самостоятельное редактирование ----------
+class StudentSelfUpdate(BaseModel):
+    """Студент: всё, кроме full_name и group_name."""
+    grade_book: str | None = None
+    email: str | None = None
+    phone: str | None = None
+
+
+class TeacherSelfUpdate(BaseModel):
+    """Преподаватель: всё, кроме full_name."""
+    position: str | None = None
+    email: str | None = None
+    phone: str | None = None
+
+
+class SuperTeacherSelfUpdate(BaseModel):
+    email: str | None = None
+    phone: str | None = None
+
+
+class ModeratorSelfUpdate(BaseModel):
+    email: str | None = None
+    phone: str | None = None
+
+
+from typing import Annotated, Union
+from pydantic import Field
+
+
+# ---------- Union для ответов (дискриминатор по role) ----------
+UserOutUnion = Annotated[
+    Union[StudentOut, TeacherOut, SuperTeacherOut, ModeratorOut],
+    Field(discriminator="role"),
+]
+class UsersListResponse(BaseModel):
+    items: list[UserOutUnion]   # ← стало
+    total: int
+    page: int
+    limit: int
+SELF_UPDATE_MAP = {
+    "STUDENT":       StudentSelfUpdate,
+    "TEACHER":       TeacherSelfUpdate,
+    "SUPER_TEACHER": SuperTeacherSelfUpdate,
+    "MODERATOR":     ModeratorSelfUpdate,
 }

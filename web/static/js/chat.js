@@ -184,7 +184,8 @@ function appendMessage(m) {
     const authorName = usersMap[m.author_id] || "Пользователь";
 
     const authorNameHtml = !isMine
-        ? `<div class="message-author">${escapeHtml(authorName)}</div>` : '';
+    ? `<div class="message-author profile-link" data-user-profile="${m.author_id}">${escapeHtml(authorName)}</div>`
+    : '';
 
     // Reply quote (if this message is a reply)
     let replyQuote = "";
@@ -457,7 +458,7 @@ async function loadChatMembers(chatId) {
             return `
             <div class="user-row" style="padding:10px 0; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color);">
                 <div class="user-row-info">
-                    <div class="user-row-name" style="font-weight:bold; font-size:14px;">${escapeHtml(u.full_name)} ${isMe ? '(Вы)' : ''}</div>
+                    <div class="user-row-name profile-link" data-user-profile="${m.user_id}" style="font-weight:bold; font-size:14px;">${escapeHtml(u.full_name)} ${isMe ? '(Вы)' : ''}</div>
                     <div class="user-row-meta" style="font-size:12px; color:var(--text-muted)">${u.role || m.role}</div>
                 </div>
                 ${!isMe ? `<button class="icon-btn danger" onclick="removeMember('${chatId}', '${m.user_id}')" title="Удалить из чата">🗑️</button>` : ''}
